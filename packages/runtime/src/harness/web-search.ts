@@ -704,7 +704,6 @@ function mergeOutcomes(
         const clean = sanitizeWebOutcome(outcomes[index] ?? { sources: [] }, limit);
         truncated ||= clean.truncated;
         if (clean.answer !== undefined && clean.answer.length > 0) answers.push(clean.answer);
-        const stats = coverage.get(spec.dimension) ?? { total: 0, high: 0 };
         for (const source of clean.sources) {
             const score = source.score ?? 1;
             const existing = merged.get(source.url);
@@ -723,15 +722,21 @@ function mergeOutcomes(
                     existing.score = score;
                 }
             }
-            stats.total += 1;
-            if (score >= HIGH_QUALITY_SCORE) stats.high += 1;
         }
-        coverage.set(spec.dimension, stats);
     });
     const filtered = [...merged.values()].filter(
         (item) => item.result.score === undefined || item.score >= minScore,
     );
     filtered.sort((a, b) => b.score - a.score);
+    for (const spec of specs) coverage.set(spec.dimension, { total: 0, high: 0 });
+    for (const item of filtered) {
+        for (const dimension of item.dimensions) {
+            const stats = coverage.get(dimension);
+            if (stats === undefined) continue;
+            stats.total += 1;
+            if (item.score >= HIGH_QUALITY_SCORE) stats.high += 1;
+        }
+    }
     return { merged: filtered, coverage, answers, truncated };
 }
 
