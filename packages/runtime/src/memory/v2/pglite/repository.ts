@@ -285,7 +285,9 @@ function mapMemoryRow(raw: RawMemoryRow): MemoryRow {
         updatedAt: asDate(raw.updated_at),
         dedupKey: raw.dedup_key,
         lastDecayCheckpoint:
-            raw.last_decay_checkpoint === null ? null : String(raw.last_decay_checkpoint),
+            raw.last_decay_checkpoint === null
+                ? null
+                : new Date(raw.last_decay_checkpoint).toISOString().slice(0, 10),
     };
 }
 
