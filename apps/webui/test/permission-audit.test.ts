@@ -6,6 +6,7 @@ import {
     applyFilters,
     actorLabel,
     resultLabel,
+    scopeRootGoalId,
     summarize,
     type PermissionAuditRecord,
 } from '../src/scripts/permission-audit.ts';
@@ -58,6 +59,36 @@ describe('applyFilters', () => {
 
     it('ignores empty filters', () => {
         expect(applyFilters(rows, {}).map((r) => r.id)).toEqual(['a', 'b', 'c', 'd']);
+    });
+});
+
+describe('scopeRootGoalId', () => {
+    it('follows the selected step/task run instead of the latest run', () => {
+        expect(scopeRootGoalId({ kind: 'step', rootGoalId: 'run-old' }, 'run-latest')).toBe(
+            'run-old',
+        );
+        expect(scopeRootGoalId({ kind: 'task', rootGoalId: 'run-old' }, 'run-latest')).toBe(
+            'run-old',
+        );
+    });
+
+    it('falls back to the first row for task views without a top-level rootGoalId', () => {
+        expect(
+            scopeRootGoalId(
+                { kind: 'task', rows: [{ rootGoalId: 'run-old' }] },
+                'run-latest',
+            ),
+        ).toBe('run-old');
+    });
+
+    it('falls back to the open run when nothing is selected', () => {
+        expect(scopeRootGoalId({ kind: 'conversation' }, 'run-latest')).toBe('run-latest');
+        expect(scopeRootGoalId(null, 'run-latest')).toBe('run-latest');
+    });
+
+    it('returns an empty scope for global replay when neither side has a run', () => {
+        expect(scopeRootGoalId(undefined, null)).toBe('');
+        expect(scopeRootGoalId({ kind: 'conversation' }, '')).toBe('');
     });
 });
 

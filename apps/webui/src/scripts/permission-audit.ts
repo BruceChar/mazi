@@ -79,6 +79,30 @@ const RESULT_LABELS: Record<PermissionResult, string> = {
     hit: '记忆命中',
 };
 
+/** 右侧审计视图里与 run 归属相关的最小形状（避免依赖完整 AuditView 类型）。 */
+export interface AuditRunScope {
+    rootGoalId?: string;
+    kind?: string;
+    rows?: ReadonlyArray<{ rootGoalId?: string }>;
+}
+
+/**
+ * 权限面板的数据归属 run：优先跟随当前审计目标（选中 Step/Task 所属 run，
+ * 历史 run 也能正确定位）；无选中（会话汇总 / 空视图）时回退当前打开的 run。
+ * 返回空串表示后端全量回放（用户中心全局审计）。
+ */
+export function scopeRootGoalId(
+    view: AuditRunScope | null | undefined,
+    current: string | null | undefined,
+): string {
+    const viewRootGoalId =
+        (typeof view?.rootGoalId === 'string' ? view.rootGoalId : '') ||
+        (view?.kind === 'task' && typeof view.rows?.[0]?.rootGoalId === 'string'
+            ? view.rows[0].rootGoalId
+            : '');
+    return viewRootGoalId || (current ?? '');
+}
+
 export function actorLabel(actor: PermissionActor): string {
     return ACTOR_LABELS[actor] ?? actor;
 }

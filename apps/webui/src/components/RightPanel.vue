@@ -36,6 +36,7 @@ import {
     routerReasonGroups,
 } from '../scripts/contract-view.ts';
 import { renderMarkdown } from '../scripts/markdown.ts';
+import { scopeRootGoalId } from '../scripts/permission-audit.ts';
 import { buildRunFailureView } from '../scripts/run-failure.ts';
 import { buildTraceBoard, filterTraceRuns } from '../scripts/trace.ts';
 import {
@@ -331,6 +332,8 @@ const traceContractRootGoalId = computed(() => {
 const visibleContracts = computed(() =>
     contractsForRun(traceContracts.value, traceContractRootGoalId.value, props.maximized),
 );
+/** 权限页签与契约同口径：跟随选中 Step/Task 所属 run，无选中回退当前打开的 run。 */
+const permissionRootGoalId = computed(() => scopeRootGoalId(props.audit, props.current));
 /** Router 决策独立成区，不依赖契约展开；旧直答记录没有 routing，用 triage 事实降级解释。 */
 const routerEntries = computed(() =>
     visibleContracts.value.filter(
@@ -1617,7 +1620,7 @@ watch(
                 </section>
             </div>
             <StoragePanel v-else-if="activeTab === 'storage'" />
-            <PermissionAuditPanel v-else-if="activeTab === 'perms'" :root-goal-id="current || ''" />
+            <PermissionAuditPanel v-else-if="activeTab === 'perms'" :root-goal-id="permissionRootGoalId" />
             <div v-else class="drawer-body">
                 <div class="drawer-tabs sub">
                     <select v-model="failureKind" title="失败类别">
