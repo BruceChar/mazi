@@ -127,10 +127,10 @@ text = "shell.run runs under bash pipefail, downstream SIGPIPE (exit 141) is tre
 status = "active"
 evidence = [
   { file = "packages/runtime/src/harness/tool-executor.ts", oid = "633f098dbd3de9704051d78000e44a02d7474547" },
-  { file = "packages/runtime/test/tool-executor.test.ts", oid = "4554ba86a4bbd93311009389bcfcea2b03c4009d" },
+  { file = "packages/runtime/test/tool-executor.test.ts", oid = "ba1ea5cf6674f93d8bcb717617dc8221b287715b" },
 ]
 established = 2026-11-07
-verified = 2026-11-24
+verified = 2026-11-25
 
 [claims.wiki-ui-current-status-facts-trace]
 text = "The Project Wiki UI shows complete state/current content, exact-second timestamps, expandable evidence facts, forgotten versus corrected claim state, and a live background maintenance trace with model stream, tool arguments/results and inline approvals."
@@ -188,12 +188,12 @@ text = "Project Wiki is maintained by runtime-native ProjectWikiService: init, c
 status = "active"
 evidence = [
   { file = "apps/api/src/wiki/maintenance.service.ts", oid = "57b8f6f0853a15777f3d8ef23fafc51382d12ada" },
-  { file = "packages/runtime/src/harness/runtime.ts", oid = "27fb08d01c50948bbd65c046a35e504329e89d43" },
+  { file = "packages/runtime/src/harness/runtime.ts", oid = "7f326c901cd2423b722d9d5a7a262937b297fcba" },
   { file = "packages/runtime/src/wiki/project-wiki.ts", oid = "09e73f2c42844a9afde4d5d9393580b2b25ade99" },
   { file = "apps/webui/src/components/WikiPage.vue", oid = "9fecf46632055876a20bc3d4e015860f86043b95" },
 ]
 established = 2026-11-08
-verified = 2026-11-24
+verified = 2026-11-25
 
 [claims.project-wiki-run-activity-runtime]
 text = "Each project SessionEnd enqueues a per-workspace runtime sync without blocking the foreground response; ProjectWikiService computes the incremental plan before recording activity, and bounded semantic update runs when evidence drifts or high-value read-only exploration should become durable Project Wiki knowledge."
@@ -311,13 +311,13 @@ status = "active"
 evidence = [
   { file = "packages/runtime/src/strategy/goal-strategy.ts", oid = "113f78d9352a63d88f63e1c192518ddd5d188e0f" },
   { file = "packages/runtime/src/gts/task-planner.ts", oid = "86a7a688aa1aff3b3e1628bff76866afc5d2c98b" },
-  { file = "packages/runtime/src/harness/runtime.ts", oid = "27fb08d01c50948bbd65c046a35e504329e89d43" },
+  { file = "packages/runtime/src/harness/runtime.ts", oid = "7f326c901cd2423b722d9d5a7a262937b297fcba" },
   { file = "packages/runtime/test/goal-phase-events.test.ts", oid = "92aa438857ac2ea0ca8ae052e66f3a79636ce575" },
   { file = "docs/runtime/AHF_RUNTIME_TASK_PLANNING.md", oid = "43096c20232bcb39017aef96d9427cf3cf82a46d" },
 ]
 established = 2026-11-09
 verified = 2026-11-25
-claim_oid = "407cea2a73a11940"
+claim_oid = "347c47567c6a210f"
 
 [claims.webui-trace-audit-anchor]
 text = "The right-side Trace panel preserves an explicit audit anchor for the selected scope: Step anchors include R/T/S coordinates plus rootGoalId, goalId, taskId, stepId, timestamps and step/task status; Task and run scopes retain their corresponding IDs and timing. Contract, acceptance, context, token, cost and tool facts therefore remain attributable to the exact audited Step even though the conversation surface omits that audit metadata."
