@@ -15,6 +15,11 @@ const roots = ref([]);
 const loadErrors = ref([]);
 const shadowed = ref([]);
 const summary = ref({ discovered: 0, mounted: 0, injections: 0 });
+const candidates = ref([]);
+const candidateSummary = ref({ total: 0, candidate: 0, generated: 0, dismissed: 0 });
+const candidateBusy = ref('');
+const candidateOpen = ref('');
+const mining = ref(false);
 const busy = ref('');
 const message = ref('');
 const error = ref('');
@@ -46,6 +51,87 @@ function sizeOf(bytes) {
     return bytes >= 1024 ? (bytes / 1024).toFixed(1) + ' KB' : bytes + ' B';
 }
 
+function candidateLabel(status) {
+    return { candidate: '待评审', generated: '已生成', dismissed: '已忽略' }[status] || status;
+}
+
+function candidateRisk(item) {
+    const risks = [
+        item.risk?.network ? '外网' : '',
+        item.risk?.shell ? 'shell' : '',
+        item.risk?.writes ? '写操作' : '',
+    ].filter(Boolean);
+    return risks.length > 0 ? risks.join(' / ') : '无副作用';
+}
+
+function applyCandidates(data) {
+    candidates.value = data.candidates || [];
+    candidateSummary.value = data.summary || candidateSummary.value;
+}
+
+async function loadCandidates() {
+    try {
+        applyCandidates(await api('/api/skill-candidates'));
+    } catch (e) {
+        error.value = String(e);
+    }
+}
+async function mineCandidates() {
+    mining.value = true;
+    error.value = '';
+    try {
+        applyCandidates(await api('/api/skill-candidates/mine', { method: 'POST' }));
+        message.value = '已重新挖掘候选';
+    } catch (e) {
+        error.value = String(e);
+    } finally {
+        mining.value = false;
+    }
+}
+function toggleCandidate(item) {
+    candidateOpen.value = candidateOpen.value === item.id ? '' : item.id;
+}
+async function generateCandidate(item) {
+    candidateBusy.value = item.id;
+    error.value = '';
+    try {
+        const updated = await api('/api/skill-candidates/' + encodeURIComponent(item.id) + '/generate', {
+            method: 'POST',
+        });
+        candidates.value = candidates.value.map((entry) => (entry.id === updated.id ? updated : entry));
+        candidateSummary.value = {
+            ...candidateSummary.value,
+            candidate: Math.max(0, candidateSummary.value.candidate - (item.status === 'candidate' ? 1 : 0)),
+            generated: candidateSummary.value.generated + (item.status === 'generated' ? 0 : 1),
+        };
+        message.value = '候选包已生成（未安装）：' + updated.bundleDir;
+        candidateOpen.value = updated.id;
+    } catch (e) {
+        error.value = String(e);
+    } finally {
+        candidateBusy.value = '';
+    }
+}
+async function dismissCandidate(item) {
+    candidateBusy.value = item.id;
+    error.value = '';
+    try {
+        const updated = await api('/api/skill-candidates/' + encodeURIComponent(item.id) + '/dismiss', {
+            method: 'POST',
+        });
+        candidates.value = candidates.value.map((entry) => (entry.id === updated.id ? updated : entry));
+        candidateSummary.value = {
+            ...candidateSummary.value,
+            candidate: Math.max(0, candidateSummary.value.candidate - (item.status === 'candidate' ? 1 : 0)),
+            dismissed: candidateSummary.value.dismissed + (item.status === 'dismissed' ? 0 : 1),
+        };
+    } catch (e) {
+        error.value = String(e);
+    } finally {
+        candidateBusy.value = '';
+    }
+}
+
 function apply(data) {
     skills.value = data.skills || [];
     roots.value = data.roots || [];
@@ -66,6 +152,7 @@ async function load(reload) {
         error.value = String(e);
     } finally {
         loading.value = false;
+        await loadCandidates();
     }
 }
 
@@ -162,6 +249,93 @@ onMounted(() => load(false));
         <div class="skills-summary">
             <span>已挂载 <strong>{{ summary.mounted }}</strong> / {{ summary.discovered }}</span>
             <span>目录注入 {{ summary.injections }} 次</span>
+        </div>
+
+        <div class="skills-candidates">
+            <div class="skills-candidates-head">
+                <div>
+                    <h4>候选（自动挖掘）</h4>
+                    <p class="skills-hint">
+                        从历史轨迹识别重复的工具用法族；只做证据与 schema 草案，生成到 staging 目录，不自动安装。
+                    </p>
+                </div>
+                <button class="skills-btn" :disabled="mining" @click="mineCandidates">
+                    {{ mining ? '挖掘中…' : '重新挖掘' }}
+                </button>
+            </div>
+            <div class="skills-summary">
+                <span>待评审 <strong>{{ candidateSummary.candidate }}</strong></span>
+                <span>已生成 {{ candidateSummary.generated }}</span>
+                <span>已忽略 {{ candidateSummary.dismissed }}</span>
+            </div>
+            <div v-if="candidates.length === 0" class="skills-empty">
+                还没有候选。点「重新挖掘」扫描历史 run 轨迹。
+            </div>
+            <div v-else class="skills-list">
+                <div
+                    v-for="item in candidates"
+                    :key="item.id"
+                    class="skills-card"
+                    :class="{ 'candidate-dismissed': item.status === 'dismissed' }"
+                >
+                    <div class="skills-row">
+                        <button class="skills-name" @click="toggleCandidate(item)">
+                            {{ item.title }}
+                            <span class="skills-id">
+                                {{ item.signature }} · 评分 {{ item.score }}
+                            </span>
+                        </button>
+                        <span v-if="item.status === 'generated'" class="skills-badge">已生成</span>
+                        <span v-else class="skills-scope">{{ candidateLabel(item.status) }}</span>
+                        <button
+                            class="skills-btn primary"
+                            :disabled="candidateBusy !== ''"
+                            @click="generateCandidate(item)"
+                        >
+                            {{ item.status === 'generated' ? '重新生成' : '生成候选包' }}
+                        </button>
+                        <button
+                            class="skills-btn"
+                            :disabled="candidateBusy !== '' || item.status === 'dismissed'"
+                            @click="dismissCandidate(item)"
+                        >
+                            忽略
+                        </button>
+                    </div>
+                    <div class="skills-desc">
+                        {{ item.recurrence.runs }} 次 / {{ item.recurrence.conversations }} 个会话 ·
+                        成功 {{ item.recurrence.successes }} · 失败 {{ item.recurrence.failures }} ·
+                        {{ candidateRisk(item) }}
+                    </div>
+                    <div v-if="candidateOpen === item.id" class="skills-detail">
+                        <div class="skills-detail-block">
+                            <span class="skills-detail-label">工具链</span>
+                            <span>
+                                {{ item.tools.map((tool) => tool.name + '(' + tool.argKeys.join(',') + ')').join(' → ') }}
+                            </span>
+                        </div>
+                        <div class="skills-detail-block">
+                            <span class="skills-detail-label">证据（{{ item.evidence.length }}）</span>
+                            <div class="skills-candidate-evidence">
+                                <div v-for="evidence in item.evidence" :key="evidence.rootGoalId">
+                                    {{ evidence.input }} · {{ evidence.toolCalls.map((call) => call.toolName).join(' → ') }}
+                                </div>
+                            </div>
+                        </div>
+                        <div
+                            v-if="Object.keys(item.schemaDraft.properties).length"
+                            class="skills-detail-block"
+                        >
+                            <span class="skills-detail-label">输出字段草案</span>
+                            <code>{{ Object.keys(item.schemaDraft.properties).join(', ') }}</code>
+                        </div>
+                        <div v-if="item.bundleDir" class="skills-detail-block">
+                            <span class="skills-detail-label">候选包</span>
+                            <code>{{ item.bundleDir }}</code>
+                        </div>
+                    </div>
+                </div>
+            </div>
         </div>
 
         <div v-if="createOpen" class="skills-create">
@@ -409,6 +583,35 @@ onMounted(() => load(false));
 .skills-select {
     flex: 0 0 auto;
     min-width: 96px;
+}
+.skills-candidates {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 10px;
+    border: 1px solid var(--border-soft);
+    border-radius: var(--radius-sm);
+}
+.skills-candidates-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 10px;
+}
+.skills-candidates-head h4 {
+    margin: 0 0 4px;
+    font-size: 13px;
+    color: var(--fg);
+}
+.skills-card.candidate-dismissed {
+    opacity: 0.65;
+}
+.skills-candidate-evidence {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    font-size: 12px;
+    color: var(--fg-secondary);
 }
 .skills-roots {
     display: flex;
