@@ -326,7 +326,7 @@ evidence = [
   { file = "apps/webui/src/scripts/audit.ts", oid = "0fdada53ecaed13e5f8c809d259d0f7698bf446b" },
   { file = "apps/webui/src/components/RightPanel.vue", oid = "9cae6f9fb10449f0f499b974440442bdabc6e5d3" },
   { file = "apps/webui/test/audit.test.ts", oid = "f6e7e0603f404a84a48c598715e592f50cf8b5d1" },
-  { file = "docs/webui.md", oid = "72bad9a7639ff9a28ec5c2b102d1899398ebad55" },
+  { file = "docs/webui.md", oid = "c6ffd35b7c066051241ce8a8cb401a172f954eb1" },
   { file = "docs/web/观测看板设计.md", oid = "41a3b944b04a1e0bec5d07470edb0211b0d32496" },
 ]
 established = 2026-11-09
