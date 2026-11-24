@@ -51,7 +51,7 @@ import type { RuntimePorts } from '../kernel/ports.js';
 import type { BehaviorMigrationResult } from '../memory/behavior-store.js';
 import type { FailureLedgerEntry, FailureLedgerQuery } from '../memory/failure-ledger.js';
 import type { GoalStore } from '../memory/goal-store.js';
-import type { PersonalMemoryService } from '../memory/personal-memory.js';
+import type { PersonalMemoryPort } from '../memory/personal-memory-port.js';
 import type { QuestionLabelInput, QuestionQuery } from '../memory/question-store.js';
 import type { MemoryItem } from '../memory/store.js';
 import { exportMemoryBundle, importMemoryBundle, type MemoryBundle } from '../memory/transfer.js';
@@ -309,7 +309,7 @@ export class HarnessRuntime {
         await this.ctx.assembly.plugins.uninstallAll();
         this.ctx.assembly.kernel.dispose();
         // 只释放已打开的资源；冷构造后 close 不产生任何 IO。
-        this.ctx.assembly.resources.close();
+        await this.ctx.assembly.resources.close();
     }
 
     /** 创建 Goal 会话：委托 SessionFactory（创建立即返回，triage 异步增强）。 */
@@ -1010,7 +1010,7 @@ export class HarnessRuntime {
         return this.ctx.memory.memoryManager.recall(query);
     }
 
-    personalMemoryService(): PersonalMemoryService {
+    personalMemoryService(): PersonalMemoryPort {
         return this.ctx.memory.personalMemory;
     }
 

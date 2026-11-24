@@ -5,6 +5,7 @@ import { builtinModelsFor } from '@mazi/provider';
 import type {
     ProviderConfig,
     RuntimeConfig,
+    RuntimeMemoryConfig,
     RuntimeWebSearchConfig,
     ToolConfig,
 } from '../config.js';
@@ -50,6 +51,8 @@ export interface RuntimeSettingsFile {
     wiki?: WikiRuntimeOptions;
     /** 检索后端配置；与聊天 provider 分开。 */
     webSearch?: RuntimeWebSearchConfig;
+    /** 长期记忆平面配置。 */
+    memory?: RuntimeMemoryConfig;
     /**
      * Agent 系统提示覆盖：id → 提示全文。配置优先于代码内置默认，
      * 空白值等价于未配置（恢复默认）。
@@ -80,6 +83,7 @@ export interface FileRuntimeConfig {
     goal?: RuntimeSettingsFile['goal'];
     wiki?: RuntimeSettingsFile['wiki'];
     webSearch?: RuntimeSettingsFile['webSearch'];
+    memory?: RuntimeSettingsFile['memory'];
     agentPrompts?: AgentPromptOverrides;
 }
 
@@ -109,6 +113,7 @@ export function loadRuntimeConfig(configDir?: string): FileRuntimeConfig {
         ...(settingsJson?.goal ? { goal: settingsJson.goal } : {}),
         ...(settingsJson?.wiki ? { wiki: settingsJson.wiki } : {}),
         ...(settingsJson?.webSearch ? { webSearch: settingsJson.webSearch } : {}),
+        ...(settingsJson?.memory ? { memory: settingsJson.memory } : {}),
         ...(settingsJson?.prompts !== undefined
             ? { agentPrompts: normalizeAgentPrompts(settingsJson.prompts) }
             : {}),
@@ -187,6 +192,7 @@ export function saveRuntimeSettings(settings: RuntimeSettingsFile, configDir?: s
         ...(settings.webSearch
             ? { webSearch: mergeWebSearchSettings(current.webSearch, settings.webSearch) }
             : {}),
+        ...(settings.memory ? { memory: { ...current.memory, ...settings.memory } } : {}),
         ...(settings.pricing
             ? {
                   pricing: {

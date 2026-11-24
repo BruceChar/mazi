@@ -761,4 +761,74 @@ tick():
 
 ---
 
+## 15. 运行时接线（M9）
+
+> 目标：让 V2 不再只是 `memory/v2/` 下的可测模块，而是能按配置成为 runtime 的唯一长期记忆平面。
+> 仍遵守 §9：**不双写**、失败 fail-closed、`mode='legacy'` 可立即回滚。
+
+### 15.1 开关与路径
+
+`RuntimeConfig` 新增：
+
+```ts
+memory?: {
+  mode?: 'legacy' | 'v2';          // 缺省 legacy
+  dataDir?: string | null;         // 缺省 $MAZI_HOME/memory/pgdata；null = 进程内（测试）
+  archiveDir?: string;             // 缺省 $MAZI_HOME/memory/cold_archive
+  embeddingModelVersion?: string;  // 缺省 hashing-768@v1
+  distiller?: 'llm' | 'fake';     // 缺省 llm；fake 仅测试/本地演练
+}
+```
+
+- `settings.json` 增加同构 `memory` 段；`loadRuntimeConfig` 原样带入，`toRuntimeConfig` 不再覆盖。
+- `mode='v2'` 且 `distiller='llm'` 时，从 `RuntimeConfig.providers` 选第一个可用 provider/model 构造
+  `LlmDistiller`；没有可用 provider 时 V2 打开失败并记录告警，**不静默回落 legacy**。
+- embedding 默认 `LocalHashingEmbedding`（768 维、确定性、字面/字符 n-gram 相似度），
+  `embedding_model_version` 与配置一致；后续接入真实 embedding 只替换端口，不动表结构。
+- 宿主/测试可通过 `RunOptions.memoryV2` 注入 `EmbeddingPort` / `DistillerPort`，优先于默认实现。
+
+### 15.2 生命周期（单进程单实例）
+
+- `RuntimeResources` 按 `memory.mode` 建 `AsyncMemoryV2`：**构造期零 IO**，首次 `remember/recall/prepareContribution`
+  才 `MemoryDatabase.open` + `ColdArchive` + `JobRegistry` + 调度器。
+- 打开顺序固定：PGlite → repository → archive → jobs → pipeline → ingestor → retrieval → dynamics →
+  deletion → scheduler → facade；scheduler 打开后 `start()`。
+- 关闭：`stop()` 调度器 → 等当前 tick → `repository.close()`；`RuntimeResources.close()` 改为异步并等待。
+- 打开失败只记录 `memory.v2.open.failed` 告警；运行态读路径 fail-closed 返回“无记忆”，写路径不抛出到对话主流程。
+
+### 15.3 兼容端口
+
+新增 `PersonalMemoryPort`，语义与现有 `PersonalMemoryService` 一致：
+
+```ts
+rememberExplicit / rememberCandidate / confirm / correct / forget / list
+```
+
+- `mode='legacy'`：仍用 `PersonalMemoryService` + SQLite `memory_items`。
+- `mode='v2'`：`MemoryV2PersonalService` 直接读写 PGlite 五表；返回值映射为既有 `MemoryItem` 视图，
+  用户中心/`/api/memory` 不需要改协议。
+- V2 没有 user/project 维度（单用户库），`userId/projectId` 仅作查询上下文，不参与过滤；
+  `conversationId` 映射为 `source_session_id`。
+- 手动写入映射：`preference→behavior`、`episode→episodic`、其余 `fact_* → fact_durable`；
+  显式写入 `confidence_prior=0.9`，候选 `needs_review=true, confidence_prior=0.5`。
+- `confirm` 清 `needs_review` 并回先验；`correct` 走 `MemoryCorrection.switchVersion`；`forget` 走
+  `MemoryDeletionService.delete('memory', id)`。
+
+### 15.4 调用点同步
+
+- `session-factory`：V2 模式不再把 `RunOptions.history` 重新写入长期记忆（原文已在 ContextManager / 冷档案链路）。
+- `dynamic-loop` / `goal-strategy`：V2 模式不写 `toolMemoryFacts`；只把 user/assistant turn 交给 facade。
+- `runtime.rememberMemory/listMemory/all()`：统一走 `LongTermMemory` 端口，V1/V2 同名方法。
+- `MemoryController`、`memoryPlugin`、`RuntimeContext.memory.personalMemory` 改用 `PersonalMemoryPort`，
+  controller 协议保持 `/api/memory` 不变；`status=all` 在 V2 下映射为全部状态。
+
+### 15.5 验收
+
+- 单测：配置解析、V2 懒打开、首次 remember 后冷档案存在、scheduler tick 后 recall 命中、
+  V2 personal service 增删改查、V2 模式不写 tool facts/history、legacy 模式行为不变。
+- 集成：`RuntimeResources` 以 `mode='v2'` + 临时目录构造，`close()` 后无残留 timer/句柄。
+- 回归：既有 memory-v2 129 tests 全通过；legacy 默认路径测试不改预期。
+
+---
+
 *本文为实施设计，不替代 V2 契约；字段语义冲突以 V2 契约正文为准，落地差异以 §13 补丁为准。*

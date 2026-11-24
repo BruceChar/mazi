@@ -12,8 +12,8 @@ import type { RuntimeKernel } from '../kernel/index.js';
 import type { RuntimePorts } from '../kernel/ports.js';
 import type { FailureLedgerStore } from '../memory/failure-ledger.js';
 import type { GoalStore } from '../memory/goal-store.js';
-import type { MemoryManager } from '../memory/memory.js';
-import type { PersonalMemoryService } from '../memory/personal-memory.js';
+import type { LongTermMemory } from '../memory/long-term.js';
+import type { PersonalMemoryPort } from '../memory/personal-memory-port.js';
 import type { MemoryStore } from '../memory/store.js';
 import type { BehaviorRecorder } from '../observability/behavior-recorder.js';
 import type { PluginHost } from '../plugins/index.js';
@@ -64,8 +64,8 @@ export interface SessionPlane {
 /** 记忆与存储面。 */
 export interface MemoryPlane {
     goalStore: GoalStore;
-    memoryManager: MemoryManager;
-    personalMemory: PersonalMemoryService;
+    memoryManager: LongTermMemory;
+    personalMemory: PersonalMemoryPort;
     effectStore: EffectStore;
     behaviorRecorder: BehaviorRecorder;
     questionService: QuestionService;

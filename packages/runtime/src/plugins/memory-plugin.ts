@@ -1,13 +1,13 @@
-import type { PersonalMemoryService } from '../memory/personal-memory.js';
+import type { PersonalMemoryPort } from '../memory/personal-memory-port.js';
 import type { RuntimePlugin } from './types.js';
 
 /**
  * 记忆插件 —— 首个从宿主编译期装配中移出的能力。
  *
  * 只声明提供 memory 服务；真正的记忆策略（remember/recall/unionScope）
- * 仍由 PersonalMemoryService 承担，后续可在此挂 context.assemble 钩子。
+ * 仍由 PersonalMemoryPort 的具体实现承担，后续可在此挂 context.assemble 钩子。
  */
-export function memoryPlugin(service: PersonalMemoryService): RuntimePlugin {
+export function memoryPlugin(service: PersonalMemoryPort): RuntimePlugin {
     return {
         manifest: {
             id: 'memory',

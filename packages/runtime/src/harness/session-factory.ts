@@ -11,7 +11,8 @@ import {
     planNegotiation,
 } from '../gts/negotiation.js';
 import type { GoalStore } from '../memory/goal-store.js';
-import { type MemoryManager, turnsToMemory } from '../memory/memory.js';
+import type { LongTermMemory } from '../memory/long-term.js';
+import { turnsToMemory } from '../memory/memory.js';
 import type { BehaviorRecorder } from '../observability/behavior-recorder.js';
 import { projectIdForWorkspace } from '../workspace-project.js';
 import { conversationMessages, type RunOptions } from './conversation.js';
@@ -33,7 +34,7 @@ export interface SessionFactoryDeps {
     beginSession: (sessionId: string) => Promise<void>;
     workspaceRoot?: string;
     config: RuntimeConfig;
-    memoryManager: MemoryManager;
+    memoryManager: LongTermMemory;
     goalStoreDb: GoalStore;
     behaviorRecorder: BehaviorRecorder;
     labelQuestion: (questionId: string, text: string) => Promise<void>;
@@ -70,7 +71,11 @@ export class SessionFactory {
             ...(opts.freshContext === true ? { fresh: true } : {}),
         };
         this.d.intake.pendingMemoryContext.set(rootGoalId, memoryContext);
-        if (opts.history !== undefined && opts.history.length > 0) {
+        if (
+            opts.history !== undefined &&
+            opts.history.length > 0 &&
+            (this.d.config.memory?.mode ?? 'legacy') !== 'v2'
+        ) {
             await this.d.memoryManager.remember(
                 turnsToMemory(opts.history, {
                     rootGoalId,

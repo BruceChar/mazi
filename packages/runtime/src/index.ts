@@ -98,6 +98,9 @@ export * from './capabilities/index.js';
 export type {
     ProviderConfig,
     RuntimeConfig,
+    RuntimeMemoryConfig,
+    RuntimeMemoryDistiller,
+    RuntimeMemoryMode,
     ToolCallResult,
     ToolConfig,
 } from './config.js';
@@ -244,6 +247,7 @@ export type {
 export { MemoryFailureLedger, SqliteFailureLedger } from './memory/failure-ledger.js';
 export type { GoalStore } from './memory/goal-store.js';
 export type {
+    LongTermMemory,
     MemoryItem,
     MemoryKind,
     MemoryLinks,
@@ -254,6 +258,7 @@ export type {
     MemoryStore,
     MemoryTurn,
     MemoryWriteInput,
+    PersonalMemoryPort,
     RecallInput,
     RecentMemoryPolicyOptions,
     TurnsToMemoryOptions,

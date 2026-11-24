@@ -406,7 +406,7 @@ export async function runGoalTreeDynamic(
                 provenance: { source: 'system', confidence: 'confirmed', trustTier: 'T2' },
             },
         );
-        items.push(...toolMemoryFacts(outcome.steps, rootGoalId));
+        if (deps.memoryMode !== 'v2') items.push(...toolMemoryFacts(outcome.steps, rootGoalId));
         await memory.remember(items);
         const taskOk = accepted(outcome);
         const nextPlan = updateTaskPlan(currentState, task.taskId, taskOk ? 'done' : 'failed');

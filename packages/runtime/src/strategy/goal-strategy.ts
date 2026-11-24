@@ -28,6 +28,7 @@ import { verifyTaskOutcome } from '../gts/verification-step.js';
 import type { ContextContribution } from '../harness/context-manager.js';
 import type { GoalStore } from '../memory/goal-store.js';
 import {
+    type LongTermMemory,
     type MemoryItem,
     MemoryManager,
     type MemoryQuery,
@@ -68,7 +69,9 @@ export interface GoalRunDeps {
     /** Task 允许的工具白名单（undefined = 不限） */
     allowedTools?: string[];
     /** 记忆调度组合根（缺省新建进程内实现）。 */
-    memory?: MemoryManager;
+    memory?: LongTermMemory;
+    /** 长期记忆平面模式：v2 不再写工具事实，避免制造第二套事实源。 */
+    memoryMode?: 'legacy' | 'v2';
     /** Scoped recall selector; unionScope joins user/workspace/session/task views. */
     memoryQuery?: MemoryQuery;
     /** Scope written back for this run's episodic memory. */
@@ -426,7 +429,7 @@ export async function runGoalTree(deps: GoalRunDeps, goals: Goal[]): Promise<Goa
                 provenance: { source: 'system', confidence: 'confirmed', trustTier: 'T2' },
             },
         );
-        items.push(...toolMemoryFacts(outcome.steps, runId));
+        if (deps.memoryMode !== 'v2') items.push(...toolMemoryFacts(outcome.steps, runId));
         await memory.remember(items);
     }
     return {

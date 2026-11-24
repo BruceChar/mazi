@@ -5,6 +5,7 @@
 
 import { createHash } from 'node:crypto';
 import { authz, type HarnessEvent } from '@mazi/core';
+import type { LongTermMemory } from './long-term.js';
 import type { MemoryManager } from './memory.js';
 import type { MemoryItem, MemoryStore } from './store.js';
 
@@ -37,7 +38,7 @@ function checksum(
 }
 
 export async function exportMemoryBundle(
-    source: MemoryManager | MemoryStore,
+    source: LongTermMemory | MemoryManager | MemoryStore,
     now: () => number = Date.now,
     auditTrails?: readonly AuditTrailBundle[],
 ): Promise<MemoryBundle> {
@@ -55,7 +56,7 @@ export async function exportMemoryBundle(
 }
 
 export async function importMemoryBundle(
-    target: MemoryManager | MemoryStore,
+    target: LongTermMemory | MemoryManager | MemoryStore,
     bundle: MemoryBundle,
 ): Promise<{ imported: number }> {
     if (

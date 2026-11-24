@@ -16,7 +16,6 @@ import type { TaskPlannerHistoryEntry } from '../../gts/task-planner.js';
 import { HookRunner, SessionLifecycle } from '../../hooks/index.js';
 import { RuntimeKernel } from '../../kernel/index.js';
 import { RuntimePorts } from '../../kernel/ports.js';
-import { PersonalMemoryService } from '../../memory/personal-memory.js';
 import { maziHome, maziPaths } from '../../paths.js';
 import { memoryPlugin, PluginHost } from '../../plugins/index.js';
 import type { AgentPromptId, PromptTaskKind } from '../../prompts/index.js';
@@ -149,7 +148,7 @@ export const ASSEMBLY_MODULES: readonly AssemblyModule[] = [
                 ...deps.config.tools,
             ]);
             // P3 资源只建槽不 open：prompt pack 落库同样延迟到首次读写。
-            ctx.assembly.resources = new RuntimeResources(deps.config);
+            ctx.assembly.resources = new RuntimeResources(deps.config, deps.options);
             ctx.assembly.promptPacks = ctx.assembly.resources.views.promptPacks;
             ctx.intelligence.superAgent = new SuperAgent(ctx.assembly.promptPacks);
             ctx.intelligence.verifier = new IndependentVerifier({
@@ -215,7 +214,7 @@ export const ASSEMBLY_MODULES: readonly AssemblyModule[] = [
             );
             ctx.memory.goalStore = views.goalStore;
             ctx.memory.memoryManager = views.memoryManager;
-            ctx.memory.personalMemory = new PersonalMemoryService(views.memoryManager);
+            ctx.memory.personalMemory = views.personalMemory;
             ctx.memory.effectStore = views.effectStore;
         },
     },

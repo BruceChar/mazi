@@ -720,6 +720,7 @@ export class TurnEngine {
                     invoker: exec.invoker,
                     allowedTools: exec.allowedTools,
                     memory: this.h.ctx.memory.memoryManager,
+                    memoryMode: this.h.ctx.assembly.config.memory?.mode ?? 'legacy',
                     memoryQuery: {
                         rootGoalId,
                         ...memoryContext,

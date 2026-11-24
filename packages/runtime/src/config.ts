@@ -131,6 +131,24 @@ export interface RuntimeWebSearchConfig {
     };
 }
 
+/** 长期记忆平面模式：legacy=SQLite memory_items；v2=PGlite + JSONL 冷档案。 */
+export type RuntimeMemoryMode = 'legacy' | 'v2';
+
+/** V2 蒸馏器来源：llm=运行时 provider；fake=仅测试/演练（确定性规则）。 */
+export type RuntimeMemoryDistiller = 'llm' | 'fake';
+
+export interface RuntimeMemoryConfig {
+    mode?: RuntimeMemoryMode;
+    /** PGlite 数据目录；null = 进程内（仅测试）。缺省 $MAZI_HOME/memory/pgdata。 */
+    dataDir?: string | null;
+    /** JSONL 冷档案目录。缺省 $MAZI_HOME/memory/cold_archive。 */
+    archiveDir?: string;
+    /** embedding 模型版本；缺省 hashing-768@v1。 */
+    embeddingModelVersion?: string;
+    /** 蒸馏器来源；缺省 llm。 */
+    distiller?: RuntimeMemoryDistiller;
+}
+
 export interface RuntimeConfig {
     /** Provider JSON（driver.type=pi-ai，由 @mazi/provider 解释） */
     providers: ProviderConfig[];
@@ -166,4 +184,6 @@ export interface RuntimeConfig {
     consoleEnabled?: boolean;
     /** 项目 wiki 开关与参数（settings.json 的 wiki 段；见 docs/项目wiki设计.md §12）。 */
     wiki?: WikiRuntimeOptions;
+    /** 长期记忆平面配置（settings.json 的 memory 段）。 */
+    memory?: RuntimeMemoryConfig;
 }

@@ -1,6 +1,7 @@
 import type { LLMMessage, LLMProvider, PermissionLevel } from '@mazi/core';
 import type { PlannedTask } from '../gts/plan-graph.js';
 import type { TaskPlanner } from '../gts/task-planner.js';
+import type { DistillerPort, EmbeddingPort } from '../memory/v2/contract.js';
 
 /** 用户反馈载荷 */
 export interface FeedbackInput {
@@ -77,6 +78,11 @@ export interface RunOptions {
     promptPackIds?: readonly string[];
     /** Delegation depth. Root tasks are 0; runtime refuses deeper fanout at its cap. */
     delegationDepth?: number;
+    /** V2 记忆端口注入（测试/宿主）；缺省由 runtime 按配置构造。 */
+    memoryV2?: {
+        embedding?: EmbeddingPort;
+        distiller?: DistillerPort;
+    };
 }
 
 /** ConversationTurn[] → LLMMessage[]（user/assistant 文本消息）。 */

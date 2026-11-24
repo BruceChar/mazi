@@ -142,3 +142,26 @@ describe('resolveScopedPermission', () => {
         ).toBe('workspace-write');
     });
 });
+
+describe('memory v2 settings', () => {
+    it('reads the memory section from settings.json', () => {
+        const dir = tmp();
+        saveRuntimeSettings(
+            {
+                memory: {
+                    mode: 'v2',
+                    dataDir: '/tmp/mazi-pg',
+                    archiveDir: '/tmp/mazi-cold',
+                    distiller: 'fake',
+                },
+            },
+            dir,
+        );
+        expect(loadRuntimeConfig(dir).memory).toEqual({
+            mode: 'v2',
+            dataDir: '/tmp/mazi-pg',
+            archiveDir: '/tmp/mazi-cold',
+            distiller: 'fake',
+        });
+    });
+});
