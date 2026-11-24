@@ -155,9 +155,15 @@ export class DistillPipeline {
     ): Promise<{ readonly kept: ArchiveLine[]; readonly tombstoned: number }> {
         const lines = await this.archive.readRange(job.archivePath, job.lineStart, job.lineEnd);
         const wanted = new Set(job.turnIds);
-        const candidates = lines.filter(
+        let candidates = lines.filter(
             (line) => line.turn.sessionId === job.sessionId && wanted.has(line.turn.turnId),
         );
+        if (candidates.length < wanted.size) {
+            // 合并 job 可能跨天/跨文件：line_range 只代表首尾，turn_ids 才是权威。
+            candidates = (await this.archive.sessionTurns(job.sessionId)).filter((line) =>
+                wanted.has(line.turn.turnId),
+            );
+        }
         const kept: ArchiveLine[] = [];
         for (const line of candidates) {
             // 墓碑：行级 (path,line) 或整行 quote_hash 命中即跳过该 turn。
