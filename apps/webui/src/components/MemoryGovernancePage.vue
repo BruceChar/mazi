@@ -1,22 +1,44 @@
 <script setup>
+/**
+ * MemoryGovernancePage — 用户中心「记忆」面板（docs/webui.md §3.2）。
+ *
+ * 面板化：根节点是 .uc-panel，不再自带页头 / 返回按钮 / 整页滚动与左右分栏；
+ * 滚动与页面边距由 UserCenterPage 的 .uc-body 统一承载。
+ *
+ * 治理优先：待确认候选置顶，支持确认、纠正（版本切换）与删除（二次确认后落墓碑）。
+ * 数据源：GET /api/memory?status=all，按用户与当前项目过滤。
+ */
 import { computed, onMounted, ref } from 'vue';
 import { api } from '../api.js';
-import LineIcon from '../assets/LineIcon.vue';
+import {
+    MEMORY_PANEL_STATUS_OPTIONS,
+    filterMemoryPanel,
+    formatMemoryPanelTime,
+    memoryConfidenceLabel,
+    memoryKindLabel,
+    memoryPanelState,
+    memoryPanelStateLabel,
+    memoryProvenanceLabel,
+    sortMemoryPanel,
+    summarizeMemoryPanel,
+} from '../scripts/memory-panel.ts';
 
 const props = defineProps({
     projectId: { type: String, default: '' },
-    embedded: { type: Boolean, default: false },
 });
-const emit = defineEmits(['close']);
 
 const userId = ref(localStorage.getItem('mazi.memory.userId') || 'local');
 const query = ref('');
-const items = ref([]);
+const statusFilter = ref('all');
+const kindFilter = ref('');
+const rows = ref([]);
 const loading = ref(false);
 const error = ref('');
 const notice = ref('');
+const composeOpen = ref(false);
 const editingId = ref('');
 const editText = ref('');
+const pendingDeleteId = ref('');
 const form = ref({
     kind: 'preference',
     text: '',
@@ -24,12 +46,18 @@ const form = ref({
     inferred: false,
 });
 
-const activeItems = computed(() => items.value.filter((item) => item.status === 'active'));
-const candidateCount = computed(
-    () =>
-        activeItems.value.filter(
-            (item) => item.provenance?.confidence === 'pending_confirmation',
-        ).length,
+const sortedRows = computed(() => sortMemoryPanel(rows.value));
+const visibleRows = computed(() =>
+    filterMemoryPanel(sortedRows.value, {
+        status: statusFilter.value,
+        kind: kindFilter.value,
+    }),
+);
+const summary = computed(() => summarizeMemoryPanel(rows.value));
+const kindOptions = computed(() =>
+    [...new Set(rows.value.map((item) => item.kind))].sort((left, right) =>
+        memoryKindLabel(left).localeCompare(memoryKindLabel(right), 'zh-CN'),
+    ),
 );
 
 onMounted(load);
@@ -38,15 +66,12 @@ async function load() {
     loading.value = true;
     error.value = '';
     notice.value = '';
+    pendingDeleteId.value = '';
     try {
-        localStorage.setItem('mazi.memory.userId', userId.value.trim() || 'local');
-        const params = new URLSearchParams({
-            userId: userId.value.trim() || 'local',
-            limit: '200',
-        });
-        if (query.value.trim()) params.set('query', query.value.trim());
-        const data = await api(`/api/memory?${params.toString()}`);
-        items.value = data.items ?? [];
+        const normalizedUserId = userId.value.trim() || 'local';
+        localStorage.setItem('mazi.memory.userId', normalizedUserId);
+        rows.value = await fetchRows(normalizedUserId);
+        editingId.value = '';
     } catch (err) {
         error.value = String(err);
     } finally {
@@ -57,8 +82,10 @@ async function load() {
 async function createMemory() {
     const text = form.value.text.trim();
     if (!text) return;
+    const inferred = form.value.inferred;
     loading.value = true;
     error.value = '';
+    notice.value = '';
     try {
         await api('/api/memory', {
             method: 'POST',
@@ -72,7 +99,7 @@ async function createMemory() {
                     .split(',')
                     .map((tag) => tag.trim())
                     .filter(Boolean),
-                ...(form.value.inferred
+                ...(inferred
                     ? {
                           provenance: {
                               source: 'model_inferred',
@@ -84,8 +111,11 @@ async function createMemory() {
         });
         form.value.text = '';
         form.value.tags = '';
-        notice.value = form.value.inferred ? '候选记忆已写入，等待确认。' : '记忆已写入。';
-        await load();
+        composeOpen.value = false;
+        notice.value = inferred
+            ? '候选记忆已写入，确认后才会参与召回。'
+            : '记忆已写入。';
+        await reloadRows();
     } catch (err) {
         error.value = String(err);
     } finally {
@@ -96,14 +126,20 @@ async function createMemory() {
 async function act(memoryId, action, text) {
     loading.value = true;
     error.value = '';
+    notice.value = '';
+    pendingDeleteId.value = '';
     try {
-        await api(`/api/memory/${encodeURIComponent(memoryId)}`, {
+        const data = await api(`/api/memory/${encodeURIComponent(memoryId)}`, {
             method: 'PATCH',
             headers: { 'content-type': 'application/json' },
             body: JSON.stringify({ action, ...(text !== undefined ? { text } : {}) }),
         });
         editingId.value = '';
-        await load();
+        notice.value =
+            action === 'confirm'
+                ? '已确认，该记忆会参与后续召回。'
+                : `已纠正为 v${data.item?.version ?? '?'}，旧版本保留可回溯。`;
+        await reloadRows();
     } catch (err) {
         error.value = String(err);
     } finally {
@@ -112,12 +148,19 @@ async function act(memoryId, action, text) {
 }
 
 async function forget(memoryId) {
+    if (pendingDeleteId.value !== memoryId) {
+        pendingDeleteId.value = memoryId;
+        notice.value = '再次点击「确认删除」才会删除；删除后留下墓碑且不再参与召回。';
+        return;
+    }
     loading.value = true;
     error.value = '';
+    notice.value = '';
+    pendingDeleteId.value = '';
     try {
         await api(`/api/memory/${encodeURIComponent(memoryId)}`, { method: 'DELETE' });
         notice.value = '记忆已删除并留下墓碑，后续召回不会再次使用。';
-        await load();
+        await reloadRows();
     } catch (err) {
         error.value = String(err);
     } finally {
@@ -128,38 +171,105 @@ async function forget(memoryId) {
 function beginCorrect(item) {
     editingId.value = item.id;
     editText.value = item.text;
+    pendingDeleteId.value = '';
 }
 
-function time(value) {
-    return value ? new Date(value).toLocaleString() : '-';
+function toggleCompose() {
+    composeOpen.value = !composeOpen.value;
+    error.value = '';
 }
 
-function provenanceLabel(item) {
-    const provenance = item.provenance ?? {};
-    return [provenance.source, provenance.confidence, provenance.trustTier]
-        .filter(Boolean)
-        .join(' · ');
+function stateOf(item) {
+    return memoryPanelState(item);
+}
+
+function importanceOf(item) {
+    return Number(item.importance ?? 0).toFixed(2);
+}
+
+async function reloadRows() {
+    rows.value = await fetchRows(userId.value.trim() || 'local');
+}
+
+async function fetchRows(normalizedUserId) {
+    const params = new URLSearchParams({
+        userId: normalizedUserId,
+        status: 'all',
+        limit: '200',
+    });
+    if (query.value.trim()) params.set('query', query.value.trim());
+    if (props.projectId) params.set('projectId', props.projectId);
+    const data = await api(`/api/memory?${params.toString()}`);
+    return data.items ?? [];
 }
 </script>
 
 <template>
-    <section class="memory-page" :class="{ embedded }">
-        <header v-if="!embedded" class="memory-head">
-            <div class="memory-title">
-                <LineIcon name="lightbulb" :size="17" />
-                <strong>个人长期记忆</strong>
-                <span>{{ activeItems.length }} 条生效 · {{ candidateCount }} 条待确认</span>
-            </div>
-            <button type="button" @click="emit('close')">返回对话</button>
-        </header>
+    <div class="uc-panel memory-panel">
+        <div class="uc-meta memory-summary">
+            <span class="memory-summary-total">共 {{ summary.total }} 条</span>
+            <span class="memory-pill active">生效 {{ summary.active }}</span>
+            <span class="memory-pill pending">待确认 {{ summary.pending }}</span>
+            <span class="memory-pill archived">归档 {{ summary.archived }}</span>
+        </div>
 
-        <div class="memory-layout">
-            <aside class="memory-compose">
-                <div class="memory-section-title">写入记忆</div>
-                <label>
-                    用户
-                    <input v-model="userId" @change="load" />
-                </label>
+        <div class="memory-toolbar">
+            <div class="memory-search">
+                <input
+                    v-model="query"
+                    placeholder="按语义关键词召回…"
+                    @keydown.enter="load"
+                />
+                <button type="button" :disabled="loading" @click="load">
+                    {{ loading ? '加载中…' : '召回' }}
+                </button>
+            </div>
+            <label class="memory-filter">
+                状态
+                <select v-model="statusFilter">
+                    <option
+                        v-for="option in MEMORY_PANEL_STATUS_OPTIONS"
+                        :key="option.id"
+                        :value="option.id"
+                    >
+                        {{ option.label }}
+                    </option>
+                </select>
+            </label>
+            <label class="memory-filter">
+                类型
+                <select v-model="kindFilter">
+                    <option value="">全部</option>
+                    <option v-for="kind in kindOptions" :key="kind" :value="kind">
+                        {{ memoryKindLabel(kind) }}
+                    </option>
+                </select>
+            </label>
+            <button type="button" class="memory-action" @click="toggleCompose">
+                {{ composeOpen ? '收起记录' : '+ 手动记录' }}
+            </button>
+        </div>
+
+        <div class="memory-context">
+            <label>
+                身份
+                <input v-model="userId" @change="load" />
+            </label>
+            <span v-if="projectId" class="memory-project">
+                项目 <code>{{ projectId }}</code>
+            </span>
+            <span class="memory-hint">跨会话长期资产；待确认候选确认后才参与召回</span>
+        </div>
+
+        <p v-if="error" class="memory-error">{{ error }}</p>
+        <p v-if="notice" class="memory-notice">{{ notice }}</p>
+
+        <section v-if="composeOpen" class="memory-compose">
+            <div class="memory-compose-head">
+                <strong>手动记录</strong>
+                <span>显式事实直接生效；勾选推断则进入待确认。</span>
+            </div>
+            <div class="memory-compose-grid">
                 <label>
                     类型
                     <select v-model="form.kind">
@@ -171,24 +281,23 @@ function provenanceLabel(item) {
                     </select>
                 </label>
                 <label>
-                    内容
-                    <textarea
-                        v-model="form.text"
-                        rows="5"
-                        placeholder="例如：回答先给结论，再给证据"
-                    ></textarea>
-                </label>
-                <label>
                     标签
                     <input v-model="form.tags" placeholder="风格, 输出偏好" />
                 </label>
+                <label class="memory-compose-text">
+                    内容
+                    <textarea
+                        v-model="form.text"
+                        rows="3"
+                        placeholder="例如：回答先给结论，再给证据"
+                    ></textarea>
+                </label>
+            </div>
+            <div class="memory-compose-actions">
                 <label class="memory-check">
                     <input v-model="form.inferred" type="checkbox" />
                     作为模型推断候选，等待人工确认
                 </label>
-                <p v-if="projectId" class="memory-project">
-                    关联项目：<code>{{ projectId }}</code>
-                </p>
                 <button
                     class="memory-primary"
                     type="button"
@@ -197,135 +306,201 @@ function provenanceLabel(item) {
                 >
                     {{ form.inferred ? '保存候选' : '保存记忆' }}
                 </button>
-                <p class="memory-tip">
-                    明示事实直接生效；模型推断默认待确认。删除会生成 tombstone，不会继续参与召回。
-                </p>
-            </aside>
+            </div>
+        </section>
 
-            <main class="memory-main">
-                <div class="memory-toolbar">
-                    <input
-                        v-model="query"
-                        placeholder="按语义关键词召回…"
-                        @keydown.enter="load"
-                    />
-                    <button type="button" :disabled="loading" @click="load">
-                        {{ loading ? '加载中…' : '召回' }}
-                    </button>
-                </div>
-
-                <p v-if="error" class="memory-error">{{ error }}</p>
-                <p v-if="notice" class="memory-notice">{{ notice }}</p>
-
-                <div class="memory-list">
-                    <article v-for="item in items" :key="item.id" class="memory-card">
-                        <div class="memory-card-head">
-                            <span class="memory-kind">{{ item.kind }}</span>
-                            <span
-                                class="memory-confidence"
-                                :class="{
-                                    pending:
-                                        item.provenance?.confidence === 'pending_confirmation',
-                                }"
-                            >
-                                {{ item.provenance?.confidence || 'unknown' }}
-                            </span>
-                            <span class="memory-version">v{{ item.version }}</span>
-                        </div>
-                        <template v-if="editingId === item.id">
-                            <textarea v-model="editText" rows="3"></textarea>
-                            <div class="memory-actions">
-                                <button type="button" @click="act(item.id, 'correct', editText)">
-                                    保存纠正
-                                </button>
-                                <button type="button" @click="editingId = ''">取消</button>
-                            </div>
-                        </template>
-                        <template v-else>
-                            <p class="memory-text">{{ item.text }}</p>
-                            <div class="memory-meta">
-                                <span>{{ provenanceLabel(item) }}</span>
-                                <span>
-                                    importance {{ Number(item.importance ?? 0).toFixed(2) }}
-                                </span>
-                                <span>{{ time(item.createdAt) }}</span>
-                            </div>
-                            <div class="memory-tags">
-                                <span v-for="tag in item.tags ?? []" :key="tag">{{ tag }}</span>
-                                <span v-if="item.projectId" class="project">
-                                    {{ item.projectId }}
-                                </span>
-                            </div>
-                            <div class="memory-actions">
-                                <button
-                                    v-if="
-                                        item.provenance?.confidence === 'pending_confirmation'
-                                    "
-                                    type="button"
-                                    @click="act(item.id, 'confirm')"
-                                >
-                                    确认
-                                </button>
-                                <button type="button" @click="beginCorrect(item)">纠正</button>
-                                <button type="button" class="danger" @click="forget(item.id)">
-                                    删除
-                                </button>
-                            </div>
-                        </template>
-                    </article>
-                    <div v-if="!loading && !items.length" class="memory-empty">
-                        没有匹配的记忆。后续会话可以在同一用户下跨项目召回。
-                    </div>
-                </div>
-            </main>
+        <div v-if="loading && !rows.length" class="empty-hint">加载中…</div>
+        <div v-else-if="!visibleRows.length" class="empty-hint">
+            <template v-if="rows.length">当前筛选下没有记忆，试试切换状态或类型。</template>
+            <template v-else>还没有长期记忆。后续会话的显式事实与候选会出现在这里。</template>
         </div>
-    </section>
+        <div v-else class="memory-list">
+            <article
+                v-for="item in visibleRows"
+                :key="item.id"
+                class="memory-card"
+                :class="`is-${stateOf(item)}`"
+            >
+                <div class="memory-card-head">
+                    <span class="memory-kind">{{ memoryKindLabel(item.kind) }}</span>
+                    <span class="memory-state" :class="`is-${stateOf(item)}`">
+                        {{ memoryPanelStateLabel(item) }}
+                    </span>
+                    <span class="memory-confidence">{{ memoryConfidenceLabel(item) }}</span>
+                    <span class="memory-version">v{{ item.version ?? 1 }}</span>
+                </div>
+
+                <template v-if="editingId === item.id">
+                    <textarea v-model="editText" rows="3"></textarea>
+                    <div class="memory-actions">
+                        <button
+                            type="button"
+                            :disabled="loading"
+                            @click="act(item.id, 'correct', editText)"
+                        >
+                            保存纠正
+                        </button>
+                        <button type="button" @click="editingId = ''">取消</button>
+                    </div>
+                </template>
+                <template v-else>
+                    <p class="memory-text">{{ item.text }}</p>
+                    <div class="memory-meta">
+                        <span>{{ memoryProvenanceLabel(item) }}</span>
+                        <span>重要度 {{ importanceOf(item) }}</span>
+                        <span>{{ formatMemoryPanelTime(item.createdAt) }}</span>
+                    </div>
+                    <div class="memory-tags">
+                        <span
+                            v-for="tag in item.tags ?? []"
+                            :key="tag"
+                            class="memory-tag"
+                        >
+                            {{ tag }}
+                        </span>
+                        <span v-if="item.projectId" class="memory-tag project">
+                            {{ item.projectId }}
+                        </span>
+                    </div>
+                    <div class="memory-actions">
+                        <button
+                            v-if="stateOf(item) === 'pending'"
+                            type="button"
+                            class="memory-confirm"
+                            :disabled="loading"
+                            @click="act(item.id, 'confirm')"
+                        >
+                            确认
+                        </button>
+                        <button type="button" :disabled="loading" @click="beginCorrect(item)">
+                            纠正
+                        </button>
+                        <button
+                            type="button"
+                            class="danger"
+                            :disabled="loading"
+                            @click="forget(item.id)"
+                        >
+                            {{ pendingDeleteId === item.id ? '确认删除' : '删除' }}
+                        </button>
+                        <button
+                            v-if="pendingDeleteId === item.id"
+                            type="button"
+                            @click="pendingDeleteId = ''"
+                        >
+                            取消
+                        </button>
+                    </div>
+                </template>
+            </article>
+        </div>
+    </div>
 </template>
 
 <style scoped>
-.memory-page {
+/* 面板化：不占整页高度、不自带滚动；滚动由 .uc-body 承载。 */
+.memory-panel {
     display: flex;
     flex-direction: column;
-    width: 100%;
-    height: 100%;
-    min-height: 0;
-    padding: 12px 16px 16px;
-    gap: 10px;
-    overflow: hidden;
+    gap: 12px;
 }
-.memory-page.embedded {
-    padding: 0;
+.memory-summary {
+    justify-content: flex-start;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 0;
 }
-.memory-page.embedded .memory-layout {
-    grid-template-columns: 250px minmax(0, 1fr);
+.memory-summary-total {
+    font-size: 13px;
+    color: var(--fg-secondary);
 }
-.memory-head,
-.memory-title,
-.memory-toolbar,
-.memory-card-head,
-.memory-actions {
+.memory-pill {
+    padding: 2px 9px;
+    border-radius: 999px;
+    font-size: 11px;
+    line-height: 18px;
+    font-variant-numeric: tabular-nums;
+}
+.memory-pill.active {
+    background: var(--ok-soft);
+    color: var(--ok);
+}
+.memory-pill.pending {
+    background: var(--warn-soft);
+    color: var(--warn);
+}
+.memory-pill.archived {
+    background: var(--bg-hover);
+    color: var(--fg-tertiary);
+}
+.memory-toolbar {
     display: flex;
     align-items: center;
-}
-.memory-head {
-    justify-content: space-between;
-}
-.memory-title {
+    flex-wrap: wrap;
     gap: 8px;
 }
-.memory-title span,
-.memory-project,
-.memory-tip,
-.memory-meta,
-.memory-version,
-.memory-empty {
-    color: var(--fg-tertiary);
-    font-size: 11px;
+.memory-search {
+    display: flex;
+    flex: 1 1 260px;
+    min-width: 220px;
+    gap: 6px;
 }
-.memory-head button,
-.memory-toolbar button,
-.memory-primary,
-.memory-actions button {
+.memory-search input {
+    flex: 1;
+    min-width: 0;
+}
+.memory-filter {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 12px;
+    color: var(--fg-secondary);
+}
+.memory-filter select {
+    width: auto;
+    min-width: 76px;
+}
+.memory-context {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px 12px;
+    font-size: 11px;
+    color: var(--fg-tertiary);
+}
+.memory-context label {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+}
+.memory-context input {
+    width: 120px;
+}
+.memory-project code {
+    font-size: 10px;
+    color: var(--fg-secondary);
+}
+.memory-hint {
+    margin-left: auto;
+}
+.memory-panel input,
+.memory-panel select,
+.memory-panel textarea {
+    box-sizing: border-box;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    background: var(--bg);
+    color: var(--fg);
+    padding: 6px 8px;
+    font: inherit;
+    font-size: 12px;
+}
+.memory-panel textarea {
+    width: 100%;
+    resize: vertical;
+}
+.memory-panel button {
     border: 1px solid var(--border);
     border-radius: var(--radius-sm);
     background: var(--bg-panel);
@@ -334,34 +509,48 @@ function provenanceLabel(item) {
     font-size: 12px;
     cursor: pointer;
 }
-.memory-head button:hover,
-.memory-toolbar button:hover,
-.memory-actions button:hover {
+.memory-panel button:hover:not(:disabled) {
     background: var(--bg-hover);
 }
-.memory-layout {
-    flex: 1;
-    min-height: 0;
-    display: grid;
-    grid-template-columns: 280px minmax(0, 1fr);
-    gap: 12px;
+.memory-panel button:disabled {
+    opacity: 0.55;
+    cursor: default;
 }
-.memory-compose,
-.memory-main {
+.memory-action {
+    margin-left: auto;
+}
+.memory-primary,
+.memory-confirm {
+    background: var(--accent);
+    border-color: transparent;
+    color: #fff;
+}
+.memory-primary {
+    padding: 6px 14px;
+}
+.memory-compose {
     border: 1px solid var(--border-soft);
     border-radius: var(--radius-md);
     background: var(--bg-panel);
-}
-.memory-compose {
     padding: 12px;
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
-    overflow-y: auto;
 }
-.memory-section-title {
+.memory-compose-head {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    margin-bottom: 10px;
+}
+.memory-compose-head strong {
     font-size: 13px;
-    font-weight: 600;
+}
+.memory-compose-head span {
+    font-size: 11px;
+    color: var(--fg-tertiary);
+}
+.memory-compose-grid {
+    display: grid;
+    grid-template-columns: minmax(120px, 160px) minmax(0, 1fr);
+    gap: 10px;
 }
 .memory-compose label {
     display: flex;
@@ -370,60 +559,24 @@ function provenanceLabel(item) {
     font-size: 11px;
     color: var(--fg-secondary);
 }
-.memory-compose input,
-.memory-compose select,
-.memory-compose textarea,
-.memory-toolbar input,
-.memory-card textarea {
-    box-sizing: border-box;
-    width: 100%;
-    border: 1px solid var(--border);
-    border-radius: var(--radius-sm);
-    background: var(--bg);
-    color: var(--fg);
-    padding: 6px 8px;
-    font: inherit;
-    font-size: 12px;
-    resize: vertical;
+.memory-compose-text {
+    grid-column: 1 / -1;
+}
+.memory-compose-actions {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-top: 10px;
 }
 .memory-compose .memory-check {
-    display: grid;
-    grid-template-columns: auto 1fr;
-    align-items: center;
-}
-.memory-compose .memory-check input {
-    width: auto;
-}
-.memory-project {
-    margin: 0;
-    overflow-wrap: anywhere;
-}
-.memory-primary {
-    background: var(--accent);
-    border-color: transparent;
-    color: #fff;
-}
-.memory-primary:disabled,
-.memory-toolbar button:disabled {
-    opacity: 0.55;
-}
-.memory-tip {
-    margin: 0;
-    line-height: 1.55;
-}
-.memory-main {
-    min-width: 0;
-    min-height: 0;
     display: flex;
-    flex-direction: column;
-    padding: 10px;
-    gap: 8px;
+    flex-direction: row;
+    align-items: center;
+    gap: 6px;
 }
-.memory-toolbar {
-    gap: 8px;
-}
-.memory-toolbar input {
-    flex: 1;
+.memory-check input {
+    width: auto;
 }
 .memory-error,
 .memory-notice {
@@ -437,98 +590,105 @@ function provenanceLabel(item) {
     color: var(--ok);
 }
 .memory-list {
-    flex: 1;
-    min-height: 0;
-    overflow-y: auto;
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
     align-content: start;
-    gap: 8px;
+    gap: 10px;
 }
 .memory-card {
     min-width: 0;
-    padding: 10px;
+    padding: 12px;
     border: 1px solid var(--border-soft);
-    border-radius: var(--radius-sm);
+    border-radius: var(--radius-md);
     background: var(--bg);
 }
+.memory-card.is-pending {
+    border-color: var(--warn);
+}
+.memory-card.is-archived {
+    opacity: 0.72;
+}
 .memory-card-head {
+    display: flex;
+    align-items: center;
     gap: 6px;
 }
-.memory-kind {
+.memory-kind,
+.memory-state,
+.memory-tag {
     padding: 1px 7px;
     border-radius: 999px;
     background: var(--bg-hover);
     color: var(--fg-secondary);
     font-size: 10px;
+    line-height: 17px;
+}
+.memory-state.is-active {
+    background: var(--ok-soft);
+    color: var(--ok);
+}
+.memory-card.is-pending .memory-state,
+.memory-state.is-pending {
+    background: var(--warn-soft);
+    color: var(--warn);
 }
 .memory-confidence {
-    color: var(--ok);
+    color: var(--fg-tertiary);
     font-size: 10px;
-}
-.memory-confidence.pending {
-    color: var(--warn);
 }
 .memory-version {
     margin-left: auto;
+    color: var(--fg-tertiary);
+    font-size: 10px;
+    font-variant-numeric: tabular-nums;
 }
 .memory-text {
-    margin: 9px 0 7px;
+    margin: 10px 0 8px;
     color: var(--fg);
     font-size: 13px;
-    line-height: 1.55;
+    line-height: 1.6;
     white-space: pre-wrap;
+    overflow-wrap: anywhere;
 }
 .memory-meta {
     display: flex;
     flex-wrap: wrap;
     gap: 4px 10px;
+    color: var(--fg-tertiary);
+    font-size: 11px;
 }
 .memory-tags {
     display: flex;
     flex-wrap: wrap;
     gap: 4px;
-    margin: 8px 0;
+    margin: 8px 0 0;
 }
-.memory-tags span {
-    padding: 1px 6px;
-    border: 1px solid var(--border-soft);
-    border-radius: 999px;
-    color: var(--fg-tertiary);
-    font-size: 9px;
-}
-.memory-tags .project {
+.memory-tag.project {
     max-width: 100%;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
 }
 .memory-actions {
+    display: flex;
     justify-content: flex-end;
+    flex-wrap: wrap;
     gap: 6px;
-    margin-top: 8px;
+    margin-top: 10px;
 }
 .memory-actions button {
-    padding: 3px 8px;
+    padding: 3px 9px;
     font-size: 11px;
 }
 .memory-actions .danger {
     color: var(--error);
 }
-.memory-empty {
-    grid-column: 1 / -1;
-    padding: 36px;
-    text-align: center;
-    border: 1px dashed var(--border);
-    border-radius: var(--radius-md);
-}
-@media (max-width: 900px) {
-    .memory-layout {
+@media (max-width: 720px) {
+    .memory-compose-grid {
         grid-template-columns: 1fr;
-        overflow-y: auto;
     }
-    .memory-compose {
-        max-height: 360px;
+    .memory-hint {
+        margin-left: 0;
     }
 }
 </style>

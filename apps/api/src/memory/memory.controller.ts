@@ -45,8 +45,16 @@ export class MemoryController {
         @Query('projectId') projectId?: string,
         @Query('query') query?: string,
         @Query('limit') limit?: string,
+        @Query('status') status?: string,
     ) {
         const parsedLimit = Number(limit);
+        const parsedStatus =
+            status === 'all' ||
+            status === 'active' ||
+            status === 'deprecated' ||
+            status === 'tombstoned'
+                ? status
+                : undefined;
         const items = await this.runtime
             .harness()
             .personalMemoryService()
@@ -54,6 +62,7 @@ export class MemoryController {
                 ...(userId ? { userId } : {}),
                 ...(projectId ? { projectId } : {}),
                 ...(query ? { queryText: query } : {}),
+                ...(parsedStatus !== undefined ? { status: parsedStatus } : {}),
                 ...(Number.isFinite(parsedLimit) && parsedLimit > 0
                     ? { limit: Math.min(200, Math.floor(parsedLimit)) }
                     : {}),

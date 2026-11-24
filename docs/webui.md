@@ -74,7 +74,7 @@
 | tab | 面板 | 数据来源 | 状态 |
 | --- | --- | --- | --- |
 | 画像 | 用户画像（`ProfilePage`） | 用户行为流的机械特征（本地确定性，见 用户行为流设计文档 §5.2）；LLM 维度待分析器 | 可用（机械层） |
-| 记忆 | 记忆治理（`MemoryGovernancePage`） | `GET /api/memory/governance`（按项目过滤） | 可用 |
+| 记忆 | 记忆面板（`MemoryGovernancePage`） | `GET /api/memory`（`status=all`，按用户 / 项目过滤，`query` 语义召回） | 可用 |
 | 问题 | 问题（`QuestionsPage`） | `GET /api/questions` + 标签分类法过滤 | 可用 |
 | 行为链 | 行为链（`BehaviorPage`） | 当前 Conversation 各 run 的用户行为指令（`GET /api/sessions/:id/timeline` → `behaviors`） | 可用 |
 | 账本 | 花费账本（`LedgerPage`） | `GET /api/catalog/usage`（provider/model/日期过滤；**小时粒度**聚合；**搜索之上卡片式总预览**） | 可用（无调用即空态） |
@@ -82,6 +82,11 @@
 
 - **面板化**：各面板不再自带卡片外壳与「返回会话」按钮（根节点改为 `.uc-panel`），
   标题与计数徽标保留为小节头；滚动与页面内边距由 `UserCenterPage` 的 `.uc-body` 统一承载，分类导航由左栏承载。
+- **记忆面板**：顶部 `uc-meta` 汇总「生效 / 待确认 / 归档」三类计数；工具栏提供语义召回、
+  状态筛选（生效 / 待确认 / 归档 / 全部）、类型筛选与「手动记录」折叠表单。
+  列表以治理为先：待确认候选置顶，卡片展示来源、置信度、版本、重要度、项目与时间；
+  支持确认、纠正（保留旧版本并生成新版本）、删除（二次确认后落 tombstone）。
+  面板自身不再承担整页滚动与左右分栏，数据加载后由 `.uc-body` 统一滚动。
 - **用户设置**：保存后就地反馈「已保存」并留在页内（不再跳回会话）；「取消」把编辑副本还原为已存值。
 - IA 常量与 tab 归一化在 `apps/webui/src/scripts/user-center.ts`（纯函数，带单测）。
 - 画像/行为链是**用户级、跨会话**资产，因此入口在用户中心而非系统设置，也不作为右侧栏会话级 tab（右侧栏 Trace/Iterations/日志/存储 均随会话切换）。

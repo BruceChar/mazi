@@ -29,7 +29,6 @@ const activeTab = computed(() => userCenterTabOf(props.tab));
             <ProfilePage v-if="activeTab === 'profile'" />
             <MemoryGovernancePage
                 v-else-if="activeTab === 'memory'"
-                embedded
                 :project-id="projectId"
             />
             <QuestionsPage v-else-if="activeTab === 'questions'" />

@@ -56,6 +56,10 @@ describe('memory controller', () => {
                 (item) => item.id === corrected.item.id,
             )?.status,
         ).toBe('tombstoned');
+
+        const archived = await controller.list('u1', 'p1', '', '20', 'all');
+        expect(archived.items.some((item) => item.status === 'deprecated')).toBe(true);
+        expect(archived.items.some((item) => item.status === 'tombstoned')).toBe(true);
     });
 
     it('rejects incomplete memory writes', async () => {
