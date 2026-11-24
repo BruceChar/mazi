@@ -127,6 +127,7 @@ describe('Skill 候选接口', () => {
 
     it('生成候选包只写 skill-candidates staging；忽略后重新挖掘保留状态', async () => {
         const list = (await h.fastify.inject({ method: 'GET', url: '/api/skill-candidates' })).json();
+        expect(list.summary).toEqual({ total: 1, candidate: 1, generated: 0, dismissed: 0 });
         const id = list.candidates[0].id;
         const generated = await h.fastify.inject({
             method: 'POST',

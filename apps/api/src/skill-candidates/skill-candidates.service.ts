@@ -186,7 +186,7 @@ export class SkillCandidatesService {
         }) as SkillCandidate;
     }
 
-    private snapshot(): {
+    snapshot(): {
         candidates: SkillCandidate[];
         summary: { total: number; candidate: number; generated: number; dismissed: number };
     } {

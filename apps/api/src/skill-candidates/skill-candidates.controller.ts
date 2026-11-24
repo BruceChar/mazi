@@ -11,10 +11,13 @@ import { SkillCandidatesService } from './skill-candidates.service.js';
 export class SkillCandidatesController {
     constructor(private readonly candidates: SkillCandidatesService) {}
 
-    /** GET /api/skill-candidates：候选列表（按评分降序）。 */
+    /** GET /api/skill-candidates：候选列表与状态汇总（按评分降序）。 */
     @Get()
-    list(): { candidates: SkillCandidate[] } {
-        return this.candidates.list();
+    list(): {
+        candidates: SkillCandidate[];
+        summary: { total: number; candidate: number; generated: number; dismissed: number };
+    } {
+        return this.candidates.snapshot();
     }
 
     /** POST /api/skill-candidates/mine：重新挖掘；保留已生成/已忽略状态。 */
