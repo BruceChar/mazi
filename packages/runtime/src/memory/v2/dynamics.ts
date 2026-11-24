@@ -12,7 +12,9 @@ const SILENCE_FACTOR = 0.9;
 const CONTRADICTION_FACTOR = 0.7;
 const REVIEW_AFTER_CONTRADICTIONS = 2;
 
-export type UsageEventName = 'hit' | 'adopted' | 'contradicted' | 'corrected' | 'privacy_demoted';
+import type { UsageEventName } from './contract.js';
+
+export type { UsageEventName } from './contract.js';
 
 export interface UsageEvent {
     readonly event: UsageEventName;
