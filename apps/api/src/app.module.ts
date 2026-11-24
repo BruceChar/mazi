@@ -30,6 +30,8 @@ import { QuestionsService } from './questions/questions.service.js';
 import { RunsController } from './runs/runs.controller.js';
 import { SessionsController } from './sessions/sessions.controller.js';
 import { SessionsService } from './sessions/sessions.service.js';
+import { SkillCandidatesController } from './skill-candidates/skill-candidates.controller.js';
+import { SkillCandidatesService } from './skill-candidates/skill-candidates.service.js';
 import { StorageController } from './storage/storage.controller.js';
 import { StorageService } from './storage/storage.service.js';
 import { SystemController } from './system/system.controller.js';
@@ -47,6 +49,7 @@ import { WorkspacesController } from './workspaces/workspaces.controller.js';
         HealthController,
         CatalogController,
         CapabilitiesController,
+        SkillCandidatesController,
         FeaturesController,
         ExperimentsController,
         RunsController,
@@ -74,6 +77,7 @@ import { WorkspacesController } from './workspaces/workspaces.controller.js';
         SessionsService,
         GoalsService,
         ConversationsService,
+        SkillCandidatesService,
         EvalService,
         StorageService,
         IterationsService,
