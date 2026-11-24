@@ -680,6 +680,29 @@ export class PgliteMemoryRepository implements MemoryRepository {
         return rows.map(mapMemoryRow);
     }
 
+    async listBySession(sessionId: string): Promise<MemoryRow[]> {
+        const rows = await this.db.query<RawMemoryRow>(
+            'SELECT * FROM memories WHERE source_session_id = $1 ORDER BY observed_at DESC, id ASC',
+            [sessionId],
+        );
+        return rows.map(mapMemoryRow);
+    }
+
+    async listByEntity(entity: string): Promise<MemoryRow[]> {
+        const rows = await this.db.query<RawMemoryRow>(
+            'SELECT * FROM memories WHERE entity = $1 ORDER BY observed_at DESC, id ASC',
+            [entity],
+        );
+        return rows.map(mapMemoryRow);
+    }
+
+    async listAllMemories(): Promise<MemoryRow[]> {
+        const rows = await this.db.query<RawMemoryRow>(
+            'SELECT * FROM memories ORDER BY observed_at DESC, id ASC',
+        );
+        return rows.map(mapMemoryRow);
+    }
+
     async listReview(): Promise<MemoryRow[]> {
         const rows = await this.db.query<RawMemoryRow>(
             `SELECT ${MEMORY_SELECT} FROM memories

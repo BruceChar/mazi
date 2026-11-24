@@ -386,6 +386,10 @@ export interface MemoryRepository {
     listActive(limit?: number): Promise<MemoryRow[]>;
     listActiveBySession(sessionId: string): Promise<MemoryRow[]>;
     listActiveByEntity(entity: string): Promise<MemoryRow[]>;
+    /** 删除通道用：含 superseded/expired/archived。 */
+    listBySession(sessionId: string): Promise<MemoryRow[]>;
+    listByEntity(entity: string): Promise<MemoryRow[]>;
+    listAllMemories(): Promise<MemoryRow[]>;
     listReview(): Promise<MemoryRow[]>;
     listNearest(embedding: readonly number[], limit: number): Promise<NearestMemoryRow[]>;
     listMissingEmbeddings(modelVersion: string): Promise<MemoryRow[]>;

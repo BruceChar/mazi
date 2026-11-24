@@ -14,11 +14,14 @@ import {
     openSync,
     readdirSync,
     readFileSync,
+    renameSync,
+    rmSync,
     statSync,
     writeSync,
 } from 'node:fs';
 import { dirname, join } from 'node:path';
 import type { ArchiveTurn, TombstoneSource } from './contract.js';
+import { redactText } from './deletion.js';
 
 export interface ArchiveSegment {
     readonly archivePath: string;
@@ -243,6 +246,65 @@ export class ColdArchive {
         });
     }
 
+    /**
+     * 区间改写：只动 text，按码点倒序替换；区间越界/缺失则整行删除。
+     * 写临时文件 → fsync → rename，失败不会留下半截文件。
+     */
+    async rewrite(
+        path: string,
+        targets: ReadonlyMap<number, readonly (readonly [number, number])[] | null>,
+        marker: string,
+    ): Promise<{ readonly linesRemoved: number; readonly lossFlag: boolean }> {
+        return this.mutex.run(async () => {
+            const raw = readFileSync(path, 'utf8');
+            const kept: string[] = [];
+            let linesRemoved = 0;
+            let lossFlag = false;
+
+            for (const [index, line] of raw.split('\n').entries()) {
+                if (line.trim().length === 0) continue;
+                const lineNo = index + 1;
+                const ranges = targets.get(lineNo);
+                if (ranges === undefined) {
+                    kept.push(line);
+                    continue;
+                }
+                const parsed = JSON.parse(line) as Record<string, unknown>;
+                const text = typeof parsed.text === 'string' ? parsed.text : null;
+                if (ranges === null || text === null || !rangesValid(text, ranges)) {
+                    linesRemoved += 1;
+                    lossFlag = true;
+                    continue;
+                }
+                parsed.text = redactText(text, ranges, marker);
+                kept.push(JSON.stringify(parsed));
+            }
+
+            const tmp = `${path}.rewrite-${process.pid}-${Date.now()}.tmp`;
+            const fd = openSync(tmp, 'w');
+            try {
+                writeSync(fd, kept.length > 0 ? `${kept.join('\n')}\n` : '');
+                fsyncSync(fd);
+            } finally {
+                closeSync(fd);
+            }
+            renameSync(tmp, path);
+            this.seen.clear();
+            this.lineCounts.clear();
+            await this.open();
+            return { linesRemoved, lossFlag };
+        });
+    }
+
+    /** scope=all：清空档案文件（deletion_log 保留）。 */
+    async clear(): Promise<void> {
+        return this.mutex.run(async () => {
+            for (const path of this.listFiles()) rmSync(path, { force: true });
+            this.seen.clear();
+            this.lineCounts.clear();
+        });
+    }
+
     /** 1-based 闭区间读取。 */
     async readRange(path: string, lineStart: number, lineEnd: number): Promise<ArchiveLine[]> {
         const all = await this.readFile(path);
@@ -407,6 +469,18 @@ function compareLines(left: ArchiveLine, right: ArchiveLine): number {
 }
 
 /** text 的码点长度；证据定位与区间改写共用。 */
+function rangesValid(text: string, ranges: readonly (readonly [number, number])[]): boolean {
+    const length = codePointLength(text);
+    return ranges.every(
+        ([start, end]) =>
+            Number.isInteger(start) &&
+            Number.isInteger(end) &&
+            start >= 0 &&
+            start <= end &&
+            end <= length,
+    );
+}
+
 export function archiveTextLength(text: string): number {
     return codePointLength(text);
 }
