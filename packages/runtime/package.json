@@ -12,7 +12,8 @@
     }
   },
   "bin": {
-    "mazi-project-wiki": "./dist/wiki/project-wiki-cli.js"
+    "mazi-project-wiki": "./dist/wiki/project-wiki-cli.js",
+    "mazi-memory-import": "./dist/memory/v2/import-cli.js"
   },
   "files": [
     "dist",

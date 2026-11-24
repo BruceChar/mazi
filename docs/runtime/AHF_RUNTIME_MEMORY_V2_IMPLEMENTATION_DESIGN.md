@@ -630,14 +630,18 @@ tick():
 
 | v1 | V2 | 说明 |
 | --- | --- | --- |
-| `kind='fact'/'preference'` + `confidence='confirmed'` | `fact_durable`（有 expiresAt → `fact_state`） | `source_ref={refs:[], legacy:{store:'v1',id}}`；`dedup_key=null`；`confidence_prior=0.9` |
+| `kind='fact'/'preference'` + `confidence='confirmed'` | `fact_durable`（有 expiresAt → `fact_state`） | `source_ref={refs:[], legacy:{store:'v1',id}}`；`dedup_key='legacy:<id>'`；`confidence_prior=0.9` |
 | `kind='fact'` + `inferred` | `fact_state`，`needs_review=true` | 推断不可直接信任 |
+| `kind='fact'` + `provenance.source='tool'` / 文本以“已执行工具 ”开头 | **不导入** | V2 明确不再写工具事实（§9.3），旧工具日志只是执行痕迹，不是长期记忆；计入 `skippedTool` |
 | `kind='summary'` | `episodic`，`ttl=until_event` | 无 turn 溯源 → `source_ref` 标 `legacy`，不参与删除改写 |
 | `kind='turn'` | **不导入** | 原文在会话库/事件库；导入会造成无溯源假记忆 |
 | `deprecated/tombstoned` | **不导入** | 已退出检索 |
 
-- 导入脚本 `memory:v2:import` 幂等：以 `legacy.id` 为去重键，已存在则跳过；完成后写 `migrations.json`。
+- V2 主键由 `legacy.id` 确定性派生 `uuidv5`，重复导入得到同一 UUID；再以 `(type, 'legacy:<id>')` 做幂等判断。
+- 导入脚本 `mazi-memory-import`（源码 `memory/v2/import-cli.ts`）幂等：以 `legacy.id` 为去重键，已存在则跳过；完成后写 `migrations.json`。
+- `migrations.json` 结构：`{ "v1Import": { "firstCompletedAt", "lastRunAt", "source", "total", "imported", "skippedTurn", "skippedTool", "skippedStatus", "skippedUnsupported" } }`。
 - 导入记录的 `source_ref.refs=[]`：删除通道不尝试改写冷档案（无区间），`privacy_demoted` 仍可生效（按 memory_id 删除）。
+- 默认不做数据清洗：只按上表过滤，不合并相似条目；相似条目仍交给 V2 后续动力学处理。
 
 ### 9.3 需要同步改造的调用点
 

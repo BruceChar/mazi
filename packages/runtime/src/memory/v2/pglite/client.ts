@@ -7,6 +7,7 @@
  * - 事务回调内只暴露 query/exec，拿不到裸 connection，也不允许嵌套事务。
  */
 
+import { mkdirSync } from 'node:fs';
 import { PGlite } from '@electric-sql/pglite';
 import { vector } from '@electric-sql/pglite-pgvector';
 import { SCHEMA_SQL } from '../schema.js';
@@ -43,10 +44,12 @@ export class MemoryDatabase {
 
     static async open(options: MemoryDatabaseOptions = {}): Promise<MemoryDatabase> {
         const extensions = { vector };
+        const dataDir = options.dataDir;
+        if (dataDir !== undefined && dataDir !== null) mkdirSync(dataDir, { recursive: true });
         const db =
-            options.dataDir === undefined || options.dataDir === null
+            dataDir === undefined || dataDir === null
                 ? new PGlite({ extensions })
-                : new PGlite(options.dataDir, { extensions });
+                : new PGlite(dataDir, { extensions });
         await db.waitReady;
 
         const database = new MemoryDatabase(db);
