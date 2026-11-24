@@ -11,9 +11,10 @@ import { permissionForTool, RuntimeToolGateway } from '../tool-gateway/permissio
 import { RuntimePolicyAuditSink } from '../tool-gateway/policy-audit.js';
 import type { RuntimeToolRegistry } from '../tool-gateway/registry.js';
 import type { ProjectWikiService, WikiService } from '../wiki/index.js';
+import { researchPlanToolConfig } from './research-plan.js';
 import { projectWikiToolConfig, wikiToolConfigs } from './tool-configs.js';
 import { ToolInvoker } from './tool-invoker.js';
-import { webSearchToolConfig } from './web-search.js';
+import { webFetchToolConfig, webSearchToolConfig } from './web-search.js';
 
 /**
  * ToolPlane —— 工具面装配（从 HarnessRuntime 抽出）。
@@ -115,7 +116,14 @@ export class ToolPlane {
         );
         const merged: ToolConfig[] = toolSnapshot.tools;
         merged.push(
+            researchPlanToolConfig(),
             webSearchToolConfig({
+                ...(this.deps.config.webSearch !== undefined
+                    ? { config: this.deps.config.webSearch }
+                    : {}),
+                chatProviders: this.deps.config.providers,
+            }),
+            webFetchToolConfig({
                 ...(this.deps.config.webSearch !== undefined
                     ? { config: this.deps.config.webSearch }
                     : {}),

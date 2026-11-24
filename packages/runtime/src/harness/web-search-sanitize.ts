@@ -11,10 +11,12 @@ export const EXTERNAL_WEB_CONTENT_END = '【外部网页检索结果结束】';
 
 const MAX_TITLE = 160;
 const MAX_SNIPPET = 400;
+const MAX_SUMMARY = 600;
+const MAX_SITE = 80;
 const MAX_ANSWER = 1600;
 const MAX_DATE = 40;
 const MAX_URL = 2048;
-const MAX_TOTAL = 12_000;
+const MAX_TOTAL = 30_000;
 
 // biome-ignore lint/suspicious/noControlCharactersInRegex: stripping terminal control bytes is the point.
 const CONTROL_RE = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g;
@@ -145,15 +147,29 @@ function sanitizeSource(
     if (url === undefined) return undefined;
     const title = sanitizeExternalText(source.title, MAX_TITLE);
     const snippet = sanitizeExternalText(source.snippet, MAX_SNIPPET);
+    const summary = sanitizeExternalText(source.summary, MAX_SUMMARY);
+    const siteName = sanitizeExternalText(source.siteName, MAX_SITE);
     const publishedAt = sanitizeExternalText(source.publishedAt, MAX_DATE);
+    const score =
+        typeof source.score === 'number' && Number.isFinite(source.score)
+            ? Math.min(Math.max(source.score, 0), 3)
+            : undefined;
     return {
         source: {
             title: title.text.length > 0 ? title.text : fallbackTitle(url),
             url,
             snippet: snippet.text,
+            ...(summary.text.length > 0 ? { summary: summary.text } : {}),
             ...(publishedAt.text.length > 0 ? { publishedAt: publishedAt.text } : {}),
+            ...(siteName.text.length > 0 ? { siteName: siteName.text } : {}),
+            ...(score !== undefined ? { score } : {}),
         },
-        clipped: title.clipped || snippet.clipped || publishedAt.clipped,
+        clipped:
+            title.clipped ||
+            snippet.clipped ||
+            summary.clipped ||
+            siteName.clipped ||
+            publishedAt.clipped,
     };
 }
 
@@ -179,6 +195,8 @@ export function sanitizeWebOutcome(
             sanitized.source.title.length +
             sanitized.source.url.length +
             sanitized.source.snippet.length +
+            (sanitized.source.summary?.length ?? 0) +
+            (sanitized.source.siteName?.length ?? 0) +
             (sanitized.source.publishedAt?.length ?? 0);
         if (total + cost > MAX_TOTAL) {
             truncated = true;

@@ -1,12 +1,14 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
+    deepseekFetchEndpoint,
     deepseekSearchEndpoint,
     parseBingResults,
-    parseDeepSeekResults,
+    parseDeepSeekSearchResults,
     parseExaResults,
     parsePerplexityOutcome,
     resolveWebSearchProvider,
     type WebSearchProvider,
+    webFetchToolConfig,
     webSearchToolConfig,
 } from '../src/harness/web-search.js';
 
@@ -24,36 +26,26 @@ const HTML = `
 </ul>`;
 
 const DEEPSEEK_PAYLOAD = {
-    content: [
+    results: [
         {
-            type: 'text',
-            text: '这是带引用的回答。',
-            citations: [
-                { url: 'https://example.com/a', cited_text: '引用摘要 A' },
-                { url: 'https://example.com/b', cited_text: '引用摘要 B' },
-            ],
+            title: '结果 A',
+            url: 'https://example.com/a',
+            snippet: '短摘要 A',
+            summary: '长摘要 A：市场规模与增速。',
+            date: '2025-01-02',
+            site_name: 'Example',
+            rerank_score: 2.6,
         },
         {
-            type: 'web_search_tool_result',
-            content: [
-                {
-                    type: 'web_search_result',
-                    url: 'https://example.com/a',
-                    title: '结果 A',
-                    page_age: '2 days',
-                },
-                {
-                    type: 'web_search_result',
-                    url: 'https://example.com/b',
-                    title: '结果 B',
-                    snippet: '自带摘要 B',
-                },
-                {
-                    type: 'web_search_result',
-                    url: 'https://example.com/a',
-                    title: '重复 A',
-                },
-            ],
+            title: '结果 B',
+            url: 'https://example.com/b',
+            snippet: '短摘要 B',
+            rerank_score: 1.2,
+        },
+        {
+            title: '重复 A',
+            url: 'https://example.com/a',
+            rerank_score: 0.4,
         },
     ],
 };
@@ -98,22 +90,26 @@ describe('parseBingResults', () => {
 });
 
 describe('provider 结果解析', () => {
-    it('DeepSeek：只取 web_search_result，补齐 citation 摘要并按 URL 去重', () => {
-        const results = parseDeepSeekResults(DEEPSEEK_PAYLOAD, 8);
+    it('DeepSeek 原生：保留 summary/score/date/site，并按 URL 去重', () => {
+        const results = parseDeepSeekSearchResults(DEEPSEEK_PAYLOAD, 8);
         expect(results).toEqual([
             {
                 title: '结果 A',
                 url: 'https://example.com/a',
-                snippet: '引用摘要 A',
-                publishedAt: '2 days',
+                snippet: '短摘要 A',
+                summary: '长摘要 A：市场规模与增速。',
+                publishedAt: '2025-01-02',
+                siteName: 'Example',
+                score: 2.6,
             },
             {
                 title: '结果 B',
                 url: 'https://example.com/b',
-                snippet: '自带摘要 B',
+                snippet: '短摘要 B',
+                score: 1.2,
             },
         ]);
-        expect(parseDeepSeekResults({ content: [{ type: 'text', text: '只有正文' }] })).toBeUndefined();
+        expect(parseDeepSeekSearchResults({ results: 'bad' })).toEqual([]);
     });
 
     it('Exa：取 highlight 与 publishedDate，保留无摘要来源', () => {
@@ -163,16 +159,19 @@ describe('provider 结果解析', () => {
 });
 
 describe('deepseekSearchEndpoint', () => {
-    it('归一 chat base 与 Anthropic base', () => {
-        expect(deepseekSearchEndpoint()).toBe('https://api.deepseek.com/anthropic/v1/messages');
+    it('归一到原生 /v1/tools/search 与 /v1/tools/fetch', () => {
+        expect(deepseekSearchEndpoint()).toBe('https://api.deepseek.com/v1/tools/search');
         expect(deepseekSearchEndpoint('https://api.deepseek.com')).toBe(
-            'https://api.deepseek.com/anthropic/v1/messages',
+            'https://api.deepseek.com/v1/tools/search',
         );
         expect(deepseekSearchEndpoint('https://api.deepseek.com/v1')).toBe(
-            'https://api.deepseek.com/anthropic/v1/messages',
+            'https://api.deepseek.com/v1/tools/search',
         );
-        expect(deepseekSearchEndpoint('https://proxy.example/anthropic/v1')).toBe(
-            'https://proxy.example/anthropic/v1/messages',
+        expect(deepseekSearchEndpoint('https://api.deepseek.com/anthropic/v1')).toBe(
+            'https://api.deepseek.com/v1/tools/search',
+        );
+        expect(deepseekFetchEndpoint('https://proxy.example/v1/tools/search')).toBe(
+            'https://proxy.example/v1/tools/fetch',
         );
     });
 });
@@ -214,7 +213,7 @@ describe('web.search', () => {
         });
         const result = await tool.impl?.({ query: '副业', limit: 2 });
         expect(result?.ok).toBe(true);
-        expect(String(result?.content)).toContain('2 条，bing');
+        expect(String(result?.content)).toContain('候选来源（去重后 2 条）');
         expect(String(fetchImpl.mock.calls[0]?.[0])).toContain('cn.bing.com');
     });
 
@@ -226,8 +225,8 @@ describe('web.search', () => {
         });
         const result = await tool.impl?.({ query: '副业', limit: 2 });
         expect(result?.ok).toBe(true);
-        expect(String(result?.content)).toContain('1. 副业方向 & 选择');
-        expect(String(result?.content)).toContain('2 条，bing');
+        expect(String(result?.content)).toContain('1. [general] [-] 副业方向 & 选择');
+        expect(String(result?.content)).toContain('候选来源（去重后 2 条）');
         const [url] = fetchImpl.mock.calls[0] as [string];
         expect(url).toContain('https://cn.bing.com/search');
         expect(url).toContain('q=%E5%89%AF%E4%B8%9A');
@@ -252,21 +251,24 @@ describe('web.search', () => {
         });
         const result = await tool.impl?.({ query: '智能体开发工程师 招聘', limit: 2 });
         expect(result?.ok).toBe(true);
-        expect(String(result?.content)).toContain('1. 结果 A');
-        expect(String(result?.content)).toContain('2 条，deepseek');
+        expect(String(result?.content)).toContain('1. [general] [2.6] 结果 A');
+        expect(String(result?.content)).toContain('检索后端：deepseek');
         expect(fetchImpl).toHaveBeenCalledTimes(1);
         const [url, init] = fetchImpl.mock.calls[0] as [string, RequestInit];
-        expect(url).toBe('https://api.deepseek.com/anthropic/v1/messages');
-        expect((init.headers as Record<string, string>)['x-api-key']).toBe('test-key');
+        expect(url).toBe('https://api.deepseek.com/v1/tools/search');
+        expect((init.headers as Record<string, string>).authorization).toBe(
+            'Bearer test-key',
+        );
+        expect((init.headers as Record<string, string>)['x-api-key']).toBeUndefined();
         const body = JSON.parse(String(init.body)) as {
-            model: string;
-            tools: Array<{ type: string; name: string; max_uses: number }>;
+            query: string;
+            count: number;
+            need_content: boolean;
         };
-        expect(body.model).toBe('deepseek-flash');
-        expect(body.tools[0]).toEqual({
-            type: 'web_search_20250305',
-            name: 'web_search',
-            max_uses: 5,
+        expect(body).toMatchObject({
+            query: '智能体开发工程师 招聘',
+            count: 2,
+            need_content: false,
         });
     });
 
@@ -295,9 +297,9 @@ describe('web.search', () => {
         });
         const result = await tool.impl?.({ query: 'x', limit: 2 });
         expect(result?.ok).toBe(true);
-        expect(String(result?.content)).toContain('2 条，deepseek');
+        expect(String(result?.content)).toContain('检索后端：deepseek');
         expect(String(fetchImpl.mock.calls[0]?.[0])).toBe(
-            'https://api.deepseek.com/anthropic/v1/messages',
+            'https://api.deepseek.com/v1/tools/search',
         );
     });
 
@@ -330,7 +332,7 @@ describe('web.search', () => {
         });
         const result = await tool.impl?.({ query: 'x', limit: 1 });
         expect(result?.ok).toBe(true);
-        expect(String(result?.content)).toContain('1 条，exa');
+        expect(String(result?.content)).toContain('检索后端：exa');
         expect(fetchImpl).toHaveBeenCalledTimes(1);
         expect(String(fetchImpl.mock.calls[0]?.[0])).toBe('https://api.exa.ai/search');
     });
@@ -359,7 +361,7 @@ describe('web.search', () => {
         });
         const result = await tool.impl?.({ query: 'x', limit: 1 });
         expect(result?.ok).toBe(true);
-        expect(String(result?.content)).toContain('1 条，exa');
+        expect(String(result?.content)).toContain('检索后端：exa');
         expect(String(result?.content)).toContain('发布：2026-01-01');
         const [url, init] = fetchImpl.mock.calls[0] as [string, RequestInit];
         expect(url).toBe('https://api.exa.ai/search');
@@ -386,7 +388,7 @@ describe('web.search', () => {
         const result = await tool.impl?.({ query: 'x', limit: 1 });
         expect(result?.ok).toBe(true);
         expect(String(result?.content)).toContain('生成摘要');
-        expect(String(result?.content)).toContain('1 条，perplexity');
+        expect(String(result?.content)).toContain('检索后端：perplexity');
     });
 
     it('未知 provider、空 query、HTTP 异常都收敛为 ok:false', async () => {
@@ -407,11 +409,11 @@ describe('web.search', () => {
         expect(failed?.error).toContain('HTTP 500');
     });
 
-    it('DeepSeek 没有结果块时失败，不回退 Bing', async () => {
+    it('DeepSeek 空结果不算失败，只提示无候选来源且不回退 Bing', async () => {
         process.env.TEST_DS_KEY = 'test-key';
         const fetchImpl = vi.fn(
             async () =>
-                new Response(JSON.stringify({ content: [{ type: 'text', text: '正文' }] }), {
+                new Response(JSON.stringify({ results: [] }), {
                     status: 200,
                 }),
         );
@@ -420,8 +422,140 @@ describe('web.search', () => {
             config: { provider: 'deepseek', deepseek: { apiKeyEnv: 'TEST_DS_KEY' } },
         });
         const result = await tool.impl?.({ query: 'x' });
-        expect(result?.ok).toBe(false);
-        expect(result?.error).toContain('no web_search_tool_result');
+        expect(result?.ok).toBe(true);
+        expect(String(result?.content)).toContain('没有返回候选来源');
         expect(fetchImpl).toHaveBeenCalledTimes(1);
+        expect(String(fetchImpl.mock.calls[0]?.[0])).toContain('api.deepseek.com');
+    });
+});
+
+describe('web.search 批量与不漂移约束', () => {
+    it('一次 fan-out 多条 query：维度标注、URL 去重、覆盖率提示', async () => {
+        process.env.TEST_DS_KEY = 'test-key';
+        const payloads: Record<string, unknown> = {
+            'agent market size': {
+                results: [
+                    { title: 'A', url: 'https://example.com/a', rerank_score: 2.7 },
+                    { title: 'C', url: 'https://example.com/c', rerank_score: 1.8 },
+                ],
+            },
+            'agent policy': {
+                results: [
+                    { title: 'B', url: 'https://example.com/b', rerank_score: 1.9 },
+                    { title: 'C', url: 'https://example.com/c', rerank_score: 3 },
+                ],
+            },
+        };
+        const fetchImpl = vi.fn(async (_url: string, init?: RequestInit) => {
+            const body = JSON.parse(String(init?.body)) as { query: string };
+            return new Response(JSON.stringify(payloads[body.query] ?? { results: [] }), {
+                status: 200,
+            });
+        });
+        const tool = webSearchToolConfig({
+            fetchImpl: fetchImpl as unknown as typeof fetch,
+            config: { provider: 'deepseek', deepseek: { apiKeyEnv: 'TEST_DS_KEY' } },
+        });
+        const result = await tool.impl?.({
+            queries: [
+                { query: 'agent market size', dimension: 'market' },
+                { query: 'agent policy', dimension: 'policy' },
+            ],
+            oriQuestion: 'agent 行业情况',
+            limit: 2,
+        });
+        expect(result?.ok).toBe(true);
+        const content = String(result?.content);
+        expect(content).toContain('维度覆盖：market：2 条/2 高质量（已覆盖）');
+        expect(content).toContain('policy：2 条/2 高质量（已覆盖）');
+        expect(content).toContain('[market/policy] [3.0] C');
+        expect(fetchImpl).toHaveBeenCalledTimes(2);
+        for (const call of fetchImpl.mock.calls) {
+            const body = JSON.parse(String((call[1] as RequestInit).body)) as {
+                ori_question: string;
+                count: number;
+            };
+            expect(body.ori_question).toBe('agent 行业情况');
+            expect(body.count).toBe(2);
+        }
+    });
+
+    it('site 过滤拼进 query，minScore 过滤低质结果', async () => {
+        process.env.TEST_DS_KEY = 'test-key';
+        const fetchImpl = vi.fn(
+            async () =>
+                new Response(
+                    JSON.stringify({
+                        results: [
+                            { title: 'A', url: 'https://example.com/a', rerank_score: 2.7 },
+                            { title: 'B', url: 'https://example.com/b', rerank_score: 1.2 },
+                        ],
+                    }),
+                    { status: 200 },
+                ),
+        );
+        const tool = webSearchToolConfig({
+            fetchImpl: fetchImpl as unknown as typeof fetch,
+            config: { provider: 'deepseek', deepseek: { apiKeyEnv: 'TEST_DS_KEY' } },
+        });
+        const result = await tool.impl?.({
+            queries: [{ query: 'agent', dimension: 'market', site: 'example.com' }],
+            minScore: 2,
+            limit: 2,
+        });
+        expect(result?.ok).toBe(true);
+        expect(String(result?.content)).not.toContain('B');
+        const body = JSON.parse(String(fetchImpl.mock.calls[0]?.[1]?.body)) as { query: string };
+        expect(body.query).toBe('site:example.com agent');
+    });
+
+    it('query 超过 128 字符直接拒绝，不发请求', async () => {
+        const fetchImpl = vi.fn(async () => new Response('{}', { status: 200 }));
+        const tool = webSearchToolConfig({
+            fetchImpl: fetchImpl as unknown as typeof fetch,
+            config: { provider: 'bing' },
+        });
+        const result = await tool.impl?.({ query: 'x'.repeat(129) });
+        expect(result?.ok).toBe(false);
+        expect(result?.error).toContain('128');
+        expect(fetchImpl).not.toHaveBeenCalled();
+    });
+});
+
+describe('web.fetch', () => {
+    it('调用 DeepSeek Fetch，返回 Markdown 正文', async () => {
+        process.env.TEST_DS_KEY = 'test-key';
+        const fetchImpl = vi.fn(
+            async () =>
+                new Response(JSON.stringify({ title: '标题', content: '正文 **markdown**' }), {
+                    status: 200,
+                }),
+        );
+        const tool = webFetchToolConfig({
+            fetchImpl: fetchImpl as unknown as typeof fetch,
+            config: { deepseek: { apiKeyEnv: 'TEST_DS_KEY' } },
+        });
+        const result = await tool.impl?.({ url: 'https://example.com/report' });
+        expect(result?.ok).toBe(true);
+        expect(String(result?.content)).toBe('# 标题\n\n正文 **markdown**');
+        const [url, init] = fetchImpl.mock.calls[0] as [string, RequestInit];
+        expect(url).toBe('https://api.deepseek.com/v1/tools/fetch');
+        expect(JSON.parse(String(init.body))).toEqual({ url: 'https://example.com/report' });
+    });
+
+    it('无 Key、非法 URL 与空正文都明确失败', async () => {
+        const tool = webFetchToolConfig({
+            fetchImpl: (async () => new Response('{}', { status: 200 })) as typeof fetch,
+        });
+        expect((await tool.impl?.({ url: 'https://example.com/a' }))?.error).toContain(
+            'requires DEEPSEEK_SEARCH_API_KEY',
+        );
+        expect((await tool.impl?.({ url: 'file:///etc/passwd' }))?.error).toContain('http');
+        process.env.TEST_DS_KEY = 'test-key';
+        const empty = webFetchToolConfig({
+            fetchImpl: (async () => new Response(JSON.stringify({ content: '' }), { status: 200 })) as typeof fetch,
+            config: { deepseek: { apiKeyEnv: 'TEST_DS_KEY' } },
+        });
+        expect((await empty.impl?.({ url: 'https://example.com/a' }))?.error).toContain('empty');
     });
 });
