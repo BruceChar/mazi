@@ -21,6 +21,7 @@ export type DistillRunStatus = 'distilled' | 'failed' | 'skipped';
 
 export interface DistillPlan {
     readonly jobId: string;
+    readonly sessionId: string;
     readonly status: DistillRunStatus;
     readonly turns: readonly ArchiveTurn[];
     readonly tombstonedTurns: number;
@@ -88,6 +89,7 @@ export class DistillPipeline {
             const needsReview = validation.drafts.some((draft) => draft.needsReview);
             return {
                 jobId: job.id,
+                sessionId: job.sessionId,
                 status: 'distilled',
                 turns: input.turns,
                 tombstonedTurns: tombstoned,
@@ -175,6 +177,7 @@ export class DistillPipeline {
     private skipped(job: JobRow, reason: string): DistillPlan {
         return {
             jobId: job.id,
+            sessionId: job.sessionId,
             status: 'skipped',
             turns: [],
             tombstonedTurns: 0,
@@ -191,6 +194,7 @@ export class DistillPipeline {
     private failed(job: JobRow, error: string): DistillPlan {
         return {
             jobId: job.id,
+            sessionId: job.sessionId,
             status: 'failed',
             turns: [],
             tombstonedTurns: 0,

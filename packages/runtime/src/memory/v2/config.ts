@@ -32,6 +32,8 @@ export interface MemoryV2Baseline {
     /** 冷档案保留期与摘要层生成时间（天）。 */
     readonly retentionDays: number;
     readonly summaryAfterDays: number;
+    /** TTL 档位对应天数；until_event/durable 不设过期时间。 */
+    readonly ttlDays: { readonly days: number; readonly weeks: number; readonly months: number };
 }
 
 export const MEMORY_V2_BASELINE: MemoryV2Baseline = {
@@ -49,6 +51,7 @@ export const MEMORY_V2_BASELINE: MemoryV2Baseline = {
     injectionTopK: 8,
     retentionDays: 365,
     summaryAfterDays: 90,
+    ttlDays: { days: 7, weeks: 28, months: 180 },
 };
 
 export interface MemoryV2Config {
