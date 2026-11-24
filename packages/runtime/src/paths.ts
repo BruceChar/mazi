@@ -69,6 +69,8 @@ export interface MaziPaths {
     skillsDir: string;
     /** 技能挂载状态文件（$MAZI_HOME/skills.json）。 */
     skillStateFile: string;
+    /** Skill 候选与 staging 包目录（$MAZI_HOME/skill-candidates）。 */
+    skillCandidatesDir: string;
     /** 特性开关定义文件（$MAZI_HOME/features.json）。 */
     featuresFile: string;
     /** 对照实验日志目录（$MAZI_HOME/experiments）。 */
@@ -103,6 +105,7 @@ export function maziPaths(home = maziHome()): MaziPaths {
         authCommandPolicyFile: join(authConfigDir, AUTH_COMMAND_POLICY_FILE),
         skillsDir: join(home, HOME_SKILLS_DIR),
         skillStateFile: join(home, HOME_SKILLS_STATE_FILE),
+        skillCandidatesDir: join(home, 'skill-candidates'),
         featuresFile: join(home, HOME_FEATURES_FILE),
         experimentsDir: join(home, HOME_EXPERIMENTS_DIR),
         experimentsDbFile: join(home, HOME_EXPERIMENTS_DIR, HOME_EXPERIMENTS_DB_FILE),
