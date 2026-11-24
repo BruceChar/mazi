@@ -52,12 +52,12 @@ retracted_reason = "direct route must not hide harness execution facts; pure dir
 text = "The Trace panel shows contracts for the current run only when narrow (all runs when maximized) with contract entries collapsed by default, and renders paired approval/authorization details for a clicked behavior row."
 status = "active"
 evidence = [
-  { file = "apps/webui/src/components/RightPanel.vue", oid = "c10a6e53c6cb3799ae9ef08e59edf97d65f1fdec" },
+  { file = "apps/webui/src/components/RightPanel.vue", oid = "9cae6f9fb10449f0f499b974440442bdabc6e5d3" },
   { file = "apps/webui/src/scripts/audit.ts", oid = "0fdada53ecaed13e5f8c809d259d0f7698bf446b" },
   { file = "apps/webui/src/scripts/contract-view.ts", oid = "104e88ff234be9e5c0137c2cc6e4f20ae34ae40d" },
 ]
 established = 2026-11-07
-verified = 2026-11-24
+verified = 2026-11-25
 
 [claims.wiki-entry-syncs-workspace]
 text = "Opening a project wiki from the project menu switches the global workspace so the top bar shows that wiki project's path."
@@ -324,13 +324,13 @@ text = "The right-side Trace panel preserves an explicit audit anchor for the se
 status = "active"
 evidence = [
   { file = "apps/webui/src/scripts/audit.ts", oid = "0fdada53ecaed13e5f8c809d259d0f7698bf446b" },
-  { file = "apps/webui/src/components/RightPanel.vue", oid = "c10a6e53c6cb3799ae9ef08e59edf97d65f1fdec" },
+  { file = "apps/webui/src/components/RightPanel.vue", oid = "9cae6f9fb10449f0f499b974440442bdabc6e5d3" },
   { file = "apps/webui/test/audit.test.ts", oid = "f6e7e0603f404a84a48c598715e592f50cf8b5d1" },
   { file = "docs/webui.md", oid = "f1f0aae97be8f65049f10f9e316c87454e2f19b2" },
   { file = "docs/web/观测看板设计.md", oid = "41a3b944b04a1e0bec5d07470edb0211b0d32496" },
 ]
 established = 2026-11-09
-verified = 2026-11-24
+verified = 2026-11-25
 
 [claims.authz-ceiling-auto-boundary]
 text = "The human permission ceiling (text/read-only/draft/approved/autonomous) is an auto boundary, not a visibility filter: grantForPermissionLevel puts every standard capability into the grant and marks those at or below the selected level auto while the rest become gated, so an out-of-level tool stays visible and its invocation raises human approval instead of disappearing. Only ceiling text empties the tool surface, and forbidden is reserved for the hard floor. Reading the ceiling as a filter misjudges why a tool appears but refuses to run."
@@ -380,12 +380,12 @@ status = "active"
 evidence = [
   { file = "docs/web/观测看板设计.md", oid = "41a3b944b04a1e0bec5d07470edb0211b0d32496" },
   { file = "apps/webui/src/scripts/run-failure.ts", oid = "52df1e943e3f6cbb486d76f13d5db8b044c82a5f" },
-  { file = "apps/webui/src/components/RightPanel.vue", oid = "c10a6e53c6cb3799ae9ef08e59edf97d65f1fdec" },
+  { file = "apps/webui/src/components/RightPanel.vue", oid = "9cae6f9fb10449f0f499b974440442bdabc6e5d3" },
   { file = "apps/webui/test/run-failure.test.ts", oid = "48900d42f5b468699ff31ab1d21e126bdb4f8974" },
 ]
 established = 2026-11-10
-verified = 2026-11-24
-claim_oid = "528580a30c6eac91"
+verified = 2026-11-25
+claim_oid = "bcd89cecfd1008b7"
 
 [claims.monorepo-workspace-dependency-graph]
 text = "Workspace dependency graph is visible in the package manifests and matches the layered rule: @mazi/core and @mazi/libs declare no workspace dependencies, @mazi/provider depends only on core (plus pi-ai), @mazi/runtime on core+libs+provider, @mazi/api on core+libs+runtime, and @mazi/webui on @mazi/libs only — the UI never imports core or runtime, so「界面只消费 API 与共享类型」is enforced by the manifests rather than convention. @mazi/runtime also ships bin mazi-project-wiki plus builtin-skills/ and tasks/ in its published files, so Project Wiki assets travel with the runtime package."
