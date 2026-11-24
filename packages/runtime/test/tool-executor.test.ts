@@ -1,5 +1,12 @@
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+    existsSync,
+    mkdirSync,
+    mkdtempSync,
+    readFileSync,
+    rmSync,
+    writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -82,6 +89,22 @@ describe('fs.read 路径边界', () => {
             effectPathsForTool({ name: 'fs.read', sideEffects: ['fs'] }, { path: skillFile }),
         ).toEqual([]);
         expect(dirname(skillFile)).toBe(skillDir);
+    });
+
+    it('工具结果落盘目录作为附加只读根时可回读', async () => {
+        const workspace = tempDir('mazi-read-workspace-');
+        const toolResults = tempDir('mazi-tool-results-');
+        const goalDir = join(toolResults, 'g1');
+        const file = join(goalDir, 'call-1.txt');
+        mkdirSync(goalDir, { recursive: true });
+        writeFileSync(file, '{"weather":"ok"}', 'utf8');
+
+        const readable = await fsReadToolImpl({ path: file }, workspace, [toolResults]);
+        expect(readable).toMatchObject({ ok: true, content: '{"weather":"ok"}' });
+
+        const denied = await fsReadToolImpl({ path: file }, workspace, []);
+        expect(denied.ok).toBe(false);
+        expect(denied.error).toContain('outside the workspace');
     });
 });
 

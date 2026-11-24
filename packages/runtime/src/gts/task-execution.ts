@@ -22,6 +22,14 @@ import {
     formatToolObservation,
     type SecretRedactor,
 } from '../harness/context-manager.js';
+import {
+    DEFAULT_TOOL_RESULT_BUDGET_TOKENS,
+    DEFAULT_TOOL_RESULT_EXEMPT_PREFIXES,
+    projectToolOutput,
+    type ToolResultProjectionMeta,
+    withOffloadReference,
+} from '../harness/tool-result-projection.js';
+import { storeToolResult } from '../harness/tool-result-store.js';
 import type { GoalStore } from '../memory/goal-store.js';
 import { decideFinalize } from './deterministic-finalize.js';
 import { DEFAULT_GOAL_MAX_STEPS } from './plan-graph.js';
@@ -80,6 +88,12 @@ export interface GoalExecutorDeps {
     resumeSteps?: readonly Step[];
     /** 在上下文窗口占用达到阈值时压缩完整工具轮（默认 0.9）。 */
     contextCompactThreshold?: number;
+    /** 单条工具结果进入 context 前的估算 token 预算（默认 8000；<=0 关闭投影）。 */
+    toolResultBudgetTokens?: number;
+    /** 不参与投影的工具名前缀（默认 fs./edit.，文件内容属于任务关键事实）。 */
+    toolResultProjectionExemptPrefixes?: readonly string[];
+    /** 工具结果投影/截断后，是否把原文落盘并附引用（默认 true）。 */
+    toolResultOffload?: boolean;
     /** Direct summaries from prerequisite Tasks, available even if memory recall is sparse. */
     precedingTaskResults?: readonly {
         title: string;
@@ -382,6 +396,14 @@ export interface ActOutput {
     replayed: boolean;
 }
 
+/** 观察 Step 里记录的投影元数据：模型看到的是哪一版、原文在哪。 */
+interface ProjectionRecord extends ToolResultProjectionMeta {
+    callId: string;
+    toolName: string;
+    sourcePath?: string;
+    sha256?: string;
+}
+
 /**
  * Observe 输入的可读投影：不再只把工具原文塞给 UI，而是给出状态、体量和首行结果。
  * 完整原文仍保留在 invocation.payload.output，二者通过 callId 关联。
@@ -534,8 +556,7 @@ export class TaskExecutionContext {
         nodeRole: StepRole;
         agentRole: StepAgentRole;
     } {
-        const node =
-            kind === 'deliberation' ? 'think' : kind === 'observation' ? 'observe' : 'act';
+        const node = kind === 'deliberation' ? 'think' : kind === 'observation' ? 'observe' : 'act';
         return {
             nodeRunId: `${node}:${this.task.taskId}:${round + 1}`,
             nodeId: node,
@@ -930,6 +951,7 @@ export class TaskExecutionContext {
         disposition: 'continue' | 'final',
         startedAt: number,
         result?: string,
+        projections?: readonly ProjectionRecord[],
     ): Promise<void> {
         const round = Math.max(0, this.roundIndex - 1);
         const step: Step = {
@@ -942,6 +964,7 @@ export class TaskExecutionContext {
                 observations: outputs.map(observedCallOf),
                 disposition,
                 ...(result !== undefined && result.trim().length > 0 ? { result } : {}),
+                ...(projections !== undefined && projections.length > 0 ? { projections } : {}),
             },
             status: 'succeeded',
             startedAt,
@@ -950,6 +973,72 @@ export class TaskExecutionContext {
         this.steps.push(step);
         await this.deps.store.saveStep(step);
         this.deps.onStep?.(step);
+    }
+
+    /**
+     * 工具结果进入 context 前的投影与落盘。
+     * 确定性、无模型调用；落盘失败时降级为「无引用」并保留投影内容，不阻断本轮观察。
+     */
+    private prepareObservations(
+        outputs: readonly ActOutput[],
+        records: ProjectionRecord[],
+    ): Array<{ callId: string; output: string; isError: boolean }> {
+        const passthrough = () =>
+            outputs.map((item) => ({
+                callId: item.callId,
+                output: item.output,
+                isError: item.isError,
+            }));
+        const budget = this.deps.toolResultBudgetTokens ?? DEFAULT_TOOL_RESULT_BUDGET_TOKENS;
+        if (budget <= 0) return passthrough();
+
+        const taskText = [
+            this.goal.statement,
+            this.task.title,
+            JSON.stringify(this.lastToolCalls.map((call) => call.arguments)),
+        ].join('\n');
+        const offloadEnabled = this.deps.toolResultOffload !== false;
+        const exemptPrefixes =
+            this.deps.toolResultProjectionExemptPrefixes ?? DEFAULT_TOOL_RESULT_EXEMPT_PREFIXES;
+
+        return outputs.map((item) => {
+            if (exemptPrefixes.some((prefix) => item.toolName.startsWith(prefix))) {
+                return { callId: item.callId, output: item.output, isError: item.isError };
+            }
+            const prefix = item.isError && item.output.startsWith('[error] ') ? '[error] ' : '';
+            const body = prefix.length > 0 ? item.output.slice(prefix.length) : item.output;
+            const projected = projectToolOutput(body, { budgetTokens: budget, taskText });
+            if (!projected.needsOffload) {
+                return {
+                    callId: item.callId,
+                    output: prefix + projected.content,
+                    isError: item.isError,
+                };
+            }
+
+            const record: ProjectionRecord = {
+                callId: item.callId,
+                toolName: item.toolName,
+                ...projected.meta,
+            };
+            let content = projected.content;
+            if (offloadEnabled) {
+                try {
+                    const reference = storeToolResult({
+                        goalId: this.task.goalId,
+                        callId: item.callId,
+                        content: body,
+                    });
+                    record.sourcePath = reference.path;
+                    record.sha256 = reference.sha256;
+                    content = withOffloadReference(content, projected.meta, reference);
+                } catch {
+                    content = `${content}\n\n[tool output ${projected.meta.projector}: ${projected.meta.originalTokens} → ${projected.meta.keptTokens} tokens · 原文落盘失败]`;
+                }
+            }
+            records.push(record);
+            return { callId: item.callId, output: prefix + content, isError: item.isError };
+        });
     }
 
     /** 工具结果回注上下文，并判定确定性收尾。 */
@@ -999,13 +1088,8 @@ export class TaskExecutionContext {
                 arguments: call.arguments,
             })),
         });
-        this.context.appendToolResults(
-            outputs.map((item) => ({
-                callId: item.callId,
-                output: item.output,
-                isError: item.isError,
-            })),
-        );
+        const projections: ProjectionRecord[] = [];
+        this.context.appendToolResults(this.prepareObservations(outputs, projections));
         if (
             this.lastContextWindow !== undefined &&
             this.lastContextWindow > 0 &&
@@ -1021,6 +1105,7 @@ export class TaskExecutionContext {
             'continue',
             observeStartedAt,
             `已回注 ${outputs.length} 条工具结果，继续推理`,
+            projections,
         );
         return 'continue';
     }

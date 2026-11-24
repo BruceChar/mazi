@@ -1,3 +1,6 @@
+import { existsSync } from 'node:fs';
+import { join } from 'node:path';
+
 import type {
     authz,
     EventBus,
@@ -52,6 +55,7 @@ import type { PersonalMemoryService } from '../memory/personal-memory.js';
 import type { QuestionLabelInput, QuestionQuery } from '../memory/question-store.js';
 import type { MemoryItem } from '../memory/store.js';
 import { exportMemoryBundle, importMemoryBundle, type MemoryBundle } from '../memory/transfer.js';
+import { maziHome } from '../paths.js';
 import {
     type AgentPromptId,
     type PromptPack,
@@ -932,7 +936,12 @@ export class HarnessRuntime {
             }
         }
         if (toolName === 'fs.read') {
-            const res = await fsReadToolImpl(args, this.ctx.assembly.workspaceRoot, skillReadRoots);
+            // 投影后落盘的工具结果放在 MAZI_HOME 下，需显式加入只读根，模型才能按引用回读。
+            const toolResultRoot = join(maziHome(), 'tool-results');
+            const readRoots = existsSync(toolResultRoot)
+                ? [...skillReadRoots, toolResultRoot]
+                : skillReadRoots;
+            const res = await fsReadToolImpl(args, this.ctx.assembly.workspaceRoot, readRoots);
             return res.ok
                 ? { ok: true, content: String(res.content ?? '') }
                 : { ok: false, error: res.error ?? 'tool failed' };

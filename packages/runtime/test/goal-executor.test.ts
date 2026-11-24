@@ -1,3 +1,7 @@
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
 import { describe, expect, it } from 'vitest';
 import type { Goal, Task } from '../../core/src/gts.js';
 import { MemoryGoalStore } from '../src/memory/goal-store.js';
@@ -603,6 +607,111 @@ describe('goal-executor（C3c：Task 单轮执行）', () => {
         const steps = await store.listSteps(t.taskId);
         const invocation = steps.find((step) => step.kind === 'invocation');
         expect((invocation?.payload as { output?: string }).output).toContain('[ok]');
+    });
+
+    it('大工具输出：模型看到投影 + 落盘引用，invocation Step 保留原文', async () => {
+        const home = mkdtempSync(join(tmpdir(), 'mazi-projection-'));
+        const previousHome = process.env.MAZI_HOME;
+        process.env.MAZI_HOME = home;
+        try {
+            const store = new MemoryGoalStore();
+            const t = task();
+            const g = goal();
+            const hourly = Array.from({ length: 8 }, (_, index) => ({
+                time: String(index * 300),
+                tempC: String(5 + index),
+                weatherDesc: [{ value: 'Clear' }],
+                extraDebugPayload: 'x'.repeat(64),
+            }));
+            const raw = JSON.stringify({
+                current_condition: [{ temp_C: '5', humidity: '66' }],
+                weather: Array.from({ length: 3 }, (_, day) => ({
+                    date: `2026-11-${25 + day}`,
+                    maxtempC: String(13 + day),
+                    astronomy: [{ sunrise: '06:32 AM' }],
+                    hourly,
+                })),
+                hugeIrrelevantBlob: 'z'.repeat(20_000),
+            });
+            let roundIndex = 0;
+            let observedOutput = '';
+            const outcome = await executeTask(
+                {
+                    store,
+                    allowedTools: ['xh'],
+                    toolResultBudgetTokens: 400,
+                    invoker: { invoke: async () => ({ ok: true, content: raw }) },
+                    requestRound: async (ctx) => {
+                        roundIndex += 1;
+                        if (roundIndex === 1) {
+                            return {
+                                text: '',
+                                reasoning: '',
+                                toolCalls: [
+                                    {
+                                        callId: 'c1',
+                                        toolName: 'xh',
+                                        arguments: {
+                                            url: 'https://wttr.in/Hangzhou?format=j1',
+                                        },
+                                    },
+                                ],
+                                finishReason: 'tool_calls',
+                                ttftMs: 0,
+                                totalMs: 1,
+                            };
+                        }
+                        const toolMessage = ctx.messages.find((message) => message.role === 'tool');
+                        observedOutput =
+                            toolMessage?.role === 'tool'
+                                ? String(toolMessage.results[0]?.output ?? '')
+                                : '';
+                        return okRound;
+                    },
+                },
+                t,
+                g,
+            );
+            expect(outcome.ok).toBe(true);
+            expect(observedOutput).toContain('json.budget');
+            expect(observedOutput).toContain('full:');
+            expect(observedOutput).toContain('sha256');
+            expect(Buffer.byteLength(observedOutput, 'utf8')).toBeLessThan(
+                Buffer.byteLength(raw, 'utf8') / 2,
+            );
+
+            const steps = await store.listSteps(t.taskId);
+            const invocation = steps.find((step) => step.kind === 'invocation');
+            expect((invocation?.payload as { output?: string }).output).toContain(
+                'hugeIrrelevantBlob',
+            );
+            const observation = steps.find((step) => step.kind === 'observation');
+            const projections = (
+                observation?.payload as
+                    | {
+                          projections?: Array<{
+                              callId: string;
+                              projector: string;
+                              originalTokens: number;
+                              keptTokens: number;
+                              sourcePath?: string;
+                              sha256?: string;
+                          }>;
+                      }
+                    | undefined
+            )?.projections;
+            expect(projections).toHaveLength(1);
+            expect(projections?.[0]?.projector).toBe('json.budget');
+            expect(projections?.[0]?.originalTokens).toBeGreaterThan(
+                projections?.[0]?.keptTokens ?? 0,
+            );
+            expect(projections?.[0]?.sourcePath?.startsWith(home)).toBe(true);
+            expect(readFileSync(projections?.[0]?.sourcePath ?? '', 'utf8')).toBe(raw);
+        } finally {
+            if (previousHome === undefined) delete process.env.MAZI_HOME;
+            else process.env.MAZI_HOME = previousHome;
+            rmSync(home, { recursive: true, force: true });
+        }
     });
 
     it('模板 + 工具调用：单轮收尾，不再请求 LLM', async () => {
