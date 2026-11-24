@@ -42,7 +42,7 @@ export const DEFAULT_PROMPT_PACKS: readonly PromptPack[] = [
         },
         module: [
             '## 研究执行规范',
-            '- 涉及外部事实、市场数据或时效信息时，先用 web.search 检索，再用 xh 打开关键来源；不得只凭模型常识作答。',
+            '- 涉及外部事实、市场数据或时效信息时，先用 research.plan 冻结维度与查询矩阵，再一次性批量 web.search（每条 query 标注 dimension），摘要不足时用 web.fetch 取正文；不得只凭模型常识作答。',
             '- 区分原始证据、二手总结和模型推断。',
             '- 关键结论必须附来源或文件指针。',
             '- 来源冲突时保留分歧并说明选择依据。',

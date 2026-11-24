@@ -52,6 +52,19 @@ function buildPlane(): { plane: ToolPlane; calls: string[] } {
 const parentGoal = { statement: 'root', permissionCeiling: 'read-only' } as unknown as Goal;
 
 describe('ToolPlane', () => {
+    it('检索工具面包含 research.plan / web.search / web.fetch', () => {
+        const { plane } = buildPlane();
+        const config = plane.config({
+            rootGoalId: 'r',
+            goalId: 'g',
+            level: 'read-only',
+            parentGoal,
+        });
+        expect(config.allowedTools).toEqual(
+            expect.arrayContaining(['research.plan', 'web.search', 'web.fetch']),
+        );
+    });
+
     it('深度未超限时把 delegate 暴露给模型，达到上限后收回', () => {
         const { plane } = buildPlane();
         const atRoot = plane.config({ rootGoalId: 'r', goalId: 'g', level: 'read-only', parentGoal });
