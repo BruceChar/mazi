@@ -1,7 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import {
+    MEMORY_PANEL_CATEGORIES,
+    countMemoryCategories,
     filterMemoryPanel,
     formatMemoryPanelTime,
+    groupMemoryPanel,
+    memoryCategoryOf,
     memoryConfidenceLabel,
     memoryKindLabel,
     memoryPanelState,
@@ -112,9 +116,54 @@ describe('memory-panel（用户中心记忆面板纯函数）', () => {
         ).toEqual(['a', 'b']);
     });
 
+    it('分类：情境 / 行为 / 事实 / 画像 / 因果按 kind 归类，V2 fact_ 子类型仍归事实', () => {
+        expect(memoryCategoryOf(item({ kind: 'episode' }))).toBe('episode');
+        expect(memoryCategoryOf(item({ kind: 'episodic' }))).toBe('episode');
+        expect(memoryCategoryOf(item({ kind: 'summary' }))).toBe('episode');
+        expect(memoryCategoryOf(item({ kind: 'preference' }))).toBe('behavior');
+        expect(memoryCategoryOf(item({ kind: 'behavior' }))).toBe('behavior');
+        expect(memoryCategoryOf(item({ kind: 'fact' }))).toBe('fact');
+        expect(memoryCategoryOf(item({ kind: 'fact_durable' }))).toBe('fact');
+        expect(memoryCategoryOf(item({ kind: 'fact_state' }))).toBe('fact');
+        expect(memoryCategoryOf(item({ kind: 'decision' }))).toBe('fact');
+        expect(memoryCategoryOf(item({ kind: 'profile' }))).toBe('profile');
+        expect(memoryCategoryOf(item({ kind: 'causal' }))).toBe('causal');
+        expect(memoryCategoryOf(item({ kind: 'custom' }))).toBe('other');
+        expect(MEMORY_PANEL_CATEGORIES.map((category) => category.label)).toContain('情境记忆');
+        expect(MEMORY_PANEL_CATEGORIES.map((category) => category.label)).toContain('行为记忆');
+    });
+
+    it('分类筛选与分组：计数含空分类，全部只展示非空分组，选中空分类保留空态', () => {
+        const rows = [
+            item({ id: 'fact', kind: 'fact', tags: ['fact_durable'] }),
+            item({ id: 'behavior', kind: 'preference' }),
+            item({ id: 'episode', kind: 'episode' }),
+        ];
+        expect(filterMemoryPanel(rows, { category: 'behavior' }).map((row) => row.id)).toEqual([
+            'behavior',
+        ]);
+        expect(countMemoryCategories(rows)).toEqual({
+            episode: 1,
+            behavior: 1,
+            fact: 1,
+            profile: 0,
+            causal: 0,
+            other: 0,
+        });
+        const groups = groupMemoryPanel(rows);
+        expect(groups.map((group) => group.id)).toEqual(['episode', 'behavior', 'fact']);
+        expect(groups.every((group) => group.count > 0)).toBe(true);
+        const allGroups = groupMemoryPanel(rows, {}, { includeEmpty: true });
+        expect(allGroups).toHaveLength(MEMORY_PANEL_CATEGORIES.length);
+        const emptyProfile = groupMemoryPanel(rows, { category: 'profile' });
+        expect(emptyProfile).toHaveLength(1);
+        expect(emptyProfile[0]?.label).toBe('画像记忆');
+        expect(emptyProfile[0]?.count).toBe(0);
+    });
+
     it('展示文案：类型 / 置信度 / 来源 / 时间有稳定兜底', () => {
         expect(memoryKindLabel('preference')).toBe('偏好');
-        expect(memoryKindLabel('episode')).toBe('经历');
+        expect(memoryKindLabel('episode')).toBe('情境');
         expect(memoryKindLabel('summary')).toBe('摘要');
         expect(memoryKindLabel('turn')).toBe('对话轮次');
         expect(memoryKindLabel('custom')).toBe('custom');

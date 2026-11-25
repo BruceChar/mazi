@@ -11,9 +11,12 @@
 import { computed, onMounted, ref } from 'vue';
 import { api } from '../api.js';
 import {
+    MEMORY_PANEL_CATEGORIES,
     MEMORY_PANEL_STATUS_OPTIONS,
+    countMemoryCategories,
     filterMemoryPanel,
     formatMemoryPanelTime,
+    groupMemoryPanel,
     memoryConfidenceLabel,
     memoryKindLabel,
     memoryPanelState,
@@ -30,7 +33,7 @@ const props = defineProps({
 const userId = ref(localStorage.getItem('mazi.memory.userId') || 'local');
 const query = ref('');
 const statusFilter = ref('all');
-const kindFilter = ref('');
+const categoryFilter = ref('all');
 const rows = ref([]);
 const loading = ref(false);
 const error = ref('');
@@ -47,18 +50,20 @@ const form = ref({
 });
 
 const sortedRows = computed(() => sortMemoryPanel(rows.value));
-const visibleRows = computed(() =>
-    filterMemoryPanel(sortedRows.value, {
+const statusRows = computed(() =>
+    filterMemoryPanel(sortedRows.value, { status: statusFilter.value }),
+);
+const categoryCounts = computed(() => countMemoryCategories(statusRows.value));
+const visibleGroups = computed(() =>
+    groupMemoryPanel(sortedRows.value, {
         status: statusFilter.value,
-        kind: kindFilter.value,
+        category: categoryFilter.value,
     }),
 );
-const summary = computed(() => summarizeMemoryPanel(rows.value));
-const kindOptions = computed(() =>
-    [...new Set(rows.value.map((item) => item.kind))].sort((left, right) =>
-        memoryKindLabel(left).localeCompare(memoryKindLabel(right), 'zh-CN'),
-    ),
+const visibleCount = computed(() =>
+    visibleGroups.value.reduce((total, group) => total + group.count, 0),
 );
+const summary = computed(() => summarizeMemoryPanel(rows.value));
 
 onMounted(load);
 
@@ -236,17 +241,35 @@ async function fetchRows(normalizedUserId) {
                     </option>
                 </select>
             </label>
-            <label class="memory-filter">
-                类型
-                <select v-model="kindFilter">
-                    <option value="">全部</option>
-                    <option v-for="kind in kindOptions" :key="kind" :value="kind">
-                        {{ memoryKindLabel(kind) }}
-                    </option>
-                </select>
-            </label>
             <button type="button" class="memory-action" @click="toggleCompose">
                 {{ composeOpen ? '收起记录' : '+ 手动记录' }}
+            </button>
+        </div>
+
+        <div class="memory-categories" role="tablist" aria-label="记忆分类">
+            <button
+                type="button"
+                role="tab"
+                class="memory-category"
+                :class="{ active: categoryFilter === 'all' }"
+                :aria-selected="categoryFilter === 'all'"
+                @click="categoryFilter = 'all'"
+            >
+                全部分类
+                <span>{{ statusRows.length }}</span>
+            </button>
+            <button
+                v-for="category in MEMORY_PANEL_CATEGORIES"
+                :key="category.id"
+                type="button"
+                role="tab"
+                class="memory-category"
+                :class="{ active: categoryFilter === category.id }"
+                :aria-selected="categoryFilter === category.id"
+                @click="categoryFilter = category.id"
+            >
+                {{ category.label }}
+                <span>{{ categoryCounts[category.id] }}</span>
             </button>
         </div>
 
@@ -275,7 +298,8 @@ async function fetchRows(normalizedUserId) {
                     <select v-model="form.kind">
                         <option value="preference">偏好</option>
                         <option value="fact">事实</option>
-                        <option value="episode">经历</option>
+                        <option value="episode">情境</option>
+                        <option value="behavior">行为</option>
                         <option value="decision">决策</option>
                         <option value="relationship">关系</option>
                     </select>
@@ -310,17 +334,30 @@ async function fetchRows(normalizedUserId) {
         </section>
 
         <div v-if="loading && !rows.length" class="empty-hint">加载中…</div>
-        <div v-else-if="!visibleRows.length" class="empty-hint">
-            <template v-if="rows.length">当前筛选下没有记忆，试试切换状态或类型。</template>
-            <template v-else>还没有长期记忆。后续会话的显式事实与候选会出现在这里。</template>
+        <div v-else-if="!rows.length" class="empty-hint">
+            还没有长期记忆。后续会话的显式事实与候选会出现在这里。
         </div>
-        <div v-else class="memory-list">
-            <article
-                v-for="item in visibleRows"
-                :key="item.id"
-                class="memory-card"
-                :class="`is-${stateOf(item)}`"
+        <div v-else-if="!visibleCount && categoryFilter === 'all'" class="empty-hint">
+            当前状态筛选下没有记忆，试试切换到「全部」。
+        </div>
+        <div v-else class="memory-groups">
+            <section
+                v-for="group in visibleGroups"
+                :key="group.id"
+                class="memory-group"
             >
+                <div class="memory-group-head">
+                    <h3>{{ group.label }}</h3>
+                    <span class="memory-group-count">{{ group.count }} 条</span>
+                    <span class="memory-group-description">{{ group.description }}</span>
+                </div>
+                <div v-if="group.count" class="memory-list">
+                    <article
+                        v-for="item in group.items"
+                        :key="item.id"
+                        class="memory-card"
+                        :class="`is-${stateOf(item)}`"
+                    >
                 <div class="memory-card-head">
                     <span class="memory-kind">{{ memoryKindLabel(item.kind) }}</span>
                     <span class="memory-state" :class="`is-${stateOf(item)}`">
@@ -392,7 +429,10 @@ async function fetchRows(normalizedUserId) {
                         </button>
                     </div>
                 </template>
-            </article>
+                    </article>
+                </div>
+                <div v-else class="empty-hint">这个分类下还没有记忆。</div>
+            </section>
         </div>
     </div>
 </template>
@@ -439,6 +479,47 @@ async function fetchRows(normalizedUserId) {
     align-items: center;
     flex-wrap: wrap;
     gap: 8px;
+}
+.memory-categories {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+.memory-panel .memory-category {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 10px;
+    border-radius: 999px;
+    border-color: var(--border);
+    background: var(--bg-panel);
+    color: var(--fg-secondary);
+    font-size: 12px;
+    line-height: 18px;
+}
+.memory-panel .memory-category:hover:not(.active) {
+    background: var(--bg-hover);
+}
+.memory-panel .memory-category.active {
+    border-color: var(--accent);
+    background: var(--accent-soft);
+    color: var(--accent-text);
+}
+.memory-category span {
+    min-width: 16px;
+    padding: 0 5px;
+    border-radius: 999px;
+    background: var(--bg-hover);
+    color: var(--fg-tertiary);
+    font-size: 10px;
+    line-height: 16px;
+    text-align: center;
+    font-variant-numeric: tabular-nums;
+}
+.memory-panel .memory-category.active span {
+    background: var(--bg-panel);
+    color: var(--accent-text);
 }
 .memory-search {
     display: flex;
@@ -588,6 +669,40 @@ async function fetchRows(normalizedUserId) {
 }
 .memory-notice {
     color: var(--ok);
+}
+.memory-groups {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+}
+.memory-group {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+.memory-group-head {
+    display: flex;
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: 4px 10px;
+    padding-bottom: 6px;
+    border-bottom: 1px solid var(--border-soft);
+}
+.memory-group-head h3 {
+    margin: 0;
+    color: var(--fg);
+    font-size: 13px;
+    font-weight: 600;
+}
+.memory-group-count {
+    color: var(--fg-tertiary);
+    font-size: 11px;
+    font-variant-numeric: tabular-nums;
+}
+.memory-group-description {
+    flex: 1 1 300px;
+    color: var(--fg-tertiary);
+    font-size: 11px;
 }
 .memory-list {
     display: grid;

@@ -7,6 +7,7 @@
 
 export type MemoryPanelState = 'active' | 'pending' | 'archived';
 export type MemoryPanelStateFilter = MemoryPanelState | 'all';
+export type MemoryCategoryId = 'episode' | 'behavior' | 'fact' | 'profile' | 'causal' | 'other';
 
 export interface MemoryPanelItem {
     id: string;
@@ -29,6 +30,7 @@ export interface MemoryPanelItem {
 export interface MemoryPanelFilters {
     status?: MemoryPanelStateFilter;
     kind?: string;
+    category?: MemoryCategoryId | 'all';
     query?: string;
 }
 
@@ -49,10 +51,50 @@ export const MEMORY_PANEL_STATUS_OPTIONS: readonly {
     { id: 'all', label: '全部' },
 ];
 
+export interface MemoryCategoryDefinition {
+    id: MemoryCategoryId;
+    label: string;
+    description: string;
+}
+
+/** 记忆分类视图：面向用户解释“这条记忆在回答什么问题”，不替代 kind 明细。 */
+export const MEMORY_PANEL_CATEGORIES: readonly MemoryCategoryDefinition[] = [
+    {
+        id: 'episode',
+        label: '情境记忆',
+        description: '对话与事件经过、会话摘要，回答“之前发生过什么”。',
+    },
+    {
+        id: 'behavior',
+        label: '行为记忆',
+        description: '稳定偏好、习惯与反馈，回答“应该怎么配合你”。',
+    },
+    {
+        id: 'fact',
+        label: '事实记忆',
+        description: '稳定事实、决策与关系，回答“什么是确定的”。',
+    },
+    {
+        id: 'profile',
+        label: '画像记忆',
+        description: '长期特征与画像，回答“你通常是怎样的”。',
+    },
+    {
+        id: 'causal',
+        label: '因果记忆',
+        description: '原因与结果、经验规律，回答“为什么会这样”。',
+    },
+    {
+        id: 'other',
+        label: '其他记忆',
+        description: '尚未归入以上分类的记忆。',
+    },
+];
+
 const KIND_LABELS: Record<string, string> = {
     preference: '偏好',
     fact: '事实',
-    episode: '经历',
+    episode: '情境',
     decision: '决策',
     relationship: '关系',
     summary: '摘要',
@@ -73,6 +115,74 @@ const STATE_PRIORITY: Record<MemoryPanelState, number> = {
     active: 1,
     archived: 2,
 };
+
+export function memoryCategoryOf(item: MemoryPanelItem): MemoryCategoryId {
+    const kind = item.kind.trim().toLowerCase();
+    if (kind === 'episode' || kind === 'episodic' || kind === 'summary' || kind === 'turn') {
+        return 'episode';
+    }
+    if (kind === 'behavior' || kind === 'preference') return 'behavior';
+    if (
+        kind === 'fact' ||
+        kind === 'decision' ||
+        kind === 'relationship' ||
+        kind.startsWith('fact_')
+    ) {
+        return 'fact';
+    }
+    if (kind === 'profile' || kind === 'trait') return 'profile';
+    if (kind === 'causal') return 'causal';
+    return 'other';
+}
+
+export function memoryCategoryDefinition(id: MemoryCategoryId): MemoryCategoryDefinition {
+    const category = MEMORY_PANEL_CATEGORIES.find((entry) => entry.id === id);
+    if (category === undefined) throw new Error(`未知记忆分类: ${id}`);
+    return category;
+}
+
+export function memoryCategoryLabel(item: MemoryPanelItem): string {
+    return memoryCategoryDefinition(memoryCategoryOf(item)).label;
+}
+
+export function countMemoryCategories(
+    items: readonly MemoryPanelItem[],
+): Record<MemoryCategoryId, number> {
+    const counts: Record<MemoryCategoryId, number> = {
+        episode: 0,
+        behavior: 0,
+        fact: 0,
+        profile: 0,
+        causal: 0,
+        other: 0,
+    };
+    for (const item of items) counts[memoryCategoryOf(item)] += 1;
+    return counts;
+}
+
+export interface MemoryPanelGroup extends MemoryCategoryDefinition {
+    items: readonly MemoryPanelItem[];
+    count: number;
+}
+
+/**
+ * 分类分组：先应用状态/细分类型/关键词，再按分类归组。
+ * category='all' 默认只返回非空分组；显式选中某分类时返回该分组（可为空，用于展示空态）。
+ */
+export function groupMemoryPanel(
+    items: readonly MemoryPanelItem[],
+    filters: MemoryPanelFilters = {},
+    options: { includeEmpty?: boolean } = {},
+): readonly MemoryPanelGroup[] {
+    const category = filters.category ?? 'all';
+    const filtered = filterMemoryPanel(items, { ...filters, category: 'all' });
+    const groups = MEMORY_PANEL_CATEGORIES.map((definition) => {
+        const groupItems = filtered.filter((item) => memoryCategoryOf(item) === definition.id);
+        return { ...definition, items: groupItems, count: groupItems.length };
+    });
+    if (category !== 'all') return groups.filter((group) => group.id === category);
+    return options.includeEmpty === true ? groups : groups.filter((group) => group.count > 0);
+}
 
 /** 三态归一：归档优先判定，其次待确认，最后才是生效。 */
 export function memoryPanelState(item: MemoryPanelItem): MemoryPanelState {
@@ -100,10 +210,12 @@ export function filterMemoryPanel(
 ): readonly MemoryPanelItem[] {
     const status = filters.status ?? 'all';
     const kind = filters.kind?.trim() ?? '';
+    const category = filters.category ?? 'all';
     const query = filters.query?.trim().toLowerCase() ?? '';
     return items.filter((item) => {
         if (status !== 'all' && memoryPanelState(item) !== status) return false;
         if (kind && item.kind !== kind) return false;
+        if (category !== 'all' && memoryCategoryOf(item) !== category) return false;
         if (!query) return true;
         return haystackOf(item).includes(query);
     });
