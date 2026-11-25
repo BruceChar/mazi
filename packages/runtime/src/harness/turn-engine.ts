@@ -6,6 +6,7 @@ import { newHarnessEvent } from '../events/index.js';
 import { rollupAcceptance } from '../gts/acceptance.js';
 import { planGoalTree } from '../gts/goal-planner.js';
 import { type ParsedGoalPlan, planNegotiation } from '../gts/negotiation.js';
+import { projectSessionProfile, type SessionProfile } from '../memory/profile.js';
 import type { PlannedTask } from '../gts/plan-graph.js';
 import { validatePlanGraph } from '../gts/plan-graph.js';
 import type { ReplanPlanner } from '../gts/replan.js';
@@ -119,6 +120,28 @@ export interface TurnEngineHost {
 
 export class TurnEngine {
     constructor(private readonly h: TurnEngineHost) {}
+
+    /**
+     * 会话启动画像：只投影已确认的偏好/画像，附在 system prompt 尾部。
+     * fresh 会话不读旧记忆；投影失败降级为空，不阻塞主流程。
+     */
+    private async sessionProfile(
+        input: { readonly userId?: string; readonly projectId?: string },
+        fresh: boolean,
+    ): Promise<SessionProfile> {
+        if (fresh) return { ids: [] };
+        try {
+            const items = await this.h.ctx.memory.personalMemory.list({
+                ...(input.userId !== undefined ? { userId: input.userId } : {}),
+                ...(input.projectId !== undefined ? { projectId: input.projectId } : {}),
+                limit: 200,
+            });
+            return projectSessionProfile(items);
+        } catch (error) {
+            process.stderr.write(`memory profile projection failed: ${String(error)}\n`);
+            return { ids: [] };
+        }
+    }
 
     /**
      * Router 决策是 run 级审计事实，不是 workflow 节点：
@@ -333,6 +356,7 @@ export class TurnEngine {
         const memoryContext = this.h.ctx.session.intake.pendingMemoryContext.get(rootGoalId) ?? {};
         this.h.ctx.session.intake.pendingMemoryContext.delete(rootGoalId);
         const freshContext = memoryContext.fresh === true;
+        const sessionProfile = await this.sessionProfile(memoryContext, freshContext);
         const projectWikiActive = !freshContext && this.h.ctx.memory.projectWiki !== undefined;
         const allowedToolsOverride = this.h.ctx.session.intake.pendingAllowedTools.get(rootGoalId);
         this.h.ctx.session.intake.pendingAllowedTools.delete(rootGoalId);
@@ -714,6 +738,7 @@ export class TurnEngine {
                             projectWikiFragment,
                             promptPackFragment,
                             this.h.codingPromptFragment(decision.taskKind),
+                            sessionProfile.fragment,
                         ),
                     ),
                     tools: exec.tools,
@@ -725,6 +750,7 @@ export class TurnEngine {
                         rootGoalId,
                         ...memoryContext,
                         queryText: rootGoal?.statement ?? '',
+                        excludeIds: sessionProfile.ids,
                     },
                     memoryWriteContext: memoryContext,
                     ...(effectivePlanProposal !== undefined
@@ -995,6 +1021,7 @@ function combinePromptFragments(
     projectWikiFragment: string | undefined,
     promptPackFragment: string | undefined,
     agentPromptFragment?: string,
+    profileFragment?: string,
 ): string | undefined {
     const parts = [
         featureFragment?.trim() ?? '',
@@ -1002,6 +1029,7 @@ function combinePromptFragments(
         projectWikiFragment?.trim() ?? '',
         promptPackFragment?.trim() ?? '',
         agentPromptFragment?.trim() ?? '',
+        profileFragment?.trim() ?? '',
     ].filter((part) => part.length > 0);
     return parts.length > 0 ? parts.join('\n\n') : undefined;
 }

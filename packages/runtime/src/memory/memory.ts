@@ -228,15 +228,27 @@ export class MemoryManager {
         if (input.unionScope === true) {
             const queries: MemoryQuery[] = [];
             if (input.rootGoalId !== undefined) {
-                queries.push({ rootGoalId: input.rootGoalId, status: input.status });
+                queries.push({
+                    rootGoalId: input.rootGoalId,
+                    status: input.status,
+                    excludeIds: input.excludeIds,
+                });
             }
             if (input.conversationId !== undefined) {
-                queries.push({ conversationId: input.conversationId, status: input.status });
+                queries.push({
+                    conversationId: input.conversationId,
+                    status: input.status,
+                    excludeIds: input.excludeIds,
+                });
             }
             // user/workspace/project 是跨会话共享的长期资产（summary/fact/preference）。
             // 对话轮次（turn）只属于某个会话：必须在宽作用域里排除，否则同工作区的
             // 别的会话的问答会被当成“历史”注入当前上下文（线上曾把天气问答漏进无关会话）。
-            const wideScope = { status: input.status, excludeKinds: ['turn'] as const };
+            const wideScope = {
+                status: input.status,
+                excludeKinds: ['turn'] as const,
+                excludeIds: input.excludeIds,
+            };
             if (input.userId !== undefined) {
                 queries.push({ ...wideScope, userId: input.userId });
             }
@@ -246,7 +258,9 @@ export class MemoryManager {
             if (input.projectId !== undefined) {
                 queries.push({ ...wideScope, projectId: input.projectId });
             }
-            if (queries.length === 0) queries.push({ status: input.status });
+            if (queries.length === 0) {
+                queries.push({ status: input.status, excludeIds: input.excludeIds });
+            }
             const byId = new Map<string, MemoryItem>();
             for (const query of queries) {
                 for (const item of await this.store.recall(query)) byId.set(item.id, item);

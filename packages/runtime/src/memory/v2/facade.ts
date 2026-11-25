@@ -75,6 +75,7 @@ export class MemoryV2Facade {
         const result = await this.search(input.queryText ?? '', {
             sessionId: input.conversationId,
             topK: input.limit,
+            excludeIds: input.excludeIds,
         });
         return result.items.map(({ candidate }) => toMemoryItem(candidate));
     }
@@ -89,6 +90,7 @@ export class MemoryV2Facade {
     ): Promise<ContextContribution | undefined> {
         const result = await this.search(input.queryText ?? '', {
             sessionId: input.conversationId,
+            excludeIds: input.excludeIds,
         });
         if (result.block === undefined) return undefined;
         return {

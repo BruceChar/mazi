@@ -28,6 +28,8 @@ export interface RetrieveOptions {
     /** 场景文本：query + 最近 3 轮；缺省用 query 本身。 */
     readonly sceneText?: string;
     readonly topK?: number;
+    /** 已由更稳定的上下文块注入的记忆 id，不参与本轮检索块。 */
+    readonly excludeIds?: readonly string[];
 }
 
 interface RankedCandidate {
@@ -85,6 +87,7 @@ export class MemoryRetrieval {
                 candidate: item.candidate,
                 score: scoreCandidate(item.candidate, now).total,
             }))
+            .filter((item) => opts.excludeIds?.includes(item.candidate.id) !== true)
             .sort((left, right) => compareRank(left, right));
 
         const topK = opts.topK ?? this.baseline.injectionTopK;

@@ -96,6 +96,8 @@
   分类映射在 `apps/webui/src/scripts/memory-panel.ts`，原始 `kind` 仍显示在卡片徽标上。
   面板自身不再承担整页滚动与左右分栏，数据加载后由 `.uc-body` 统一滚动。
 - **用户设置**：保存后就地反馈「已保存」并留在页内（不再跳回会话）；「取消」把编辑副本还原为已存值。
+  四项偏好随创建会话写入本地 `preference` 记忆，并在会话启动时投影到 system prompt 尾部；
+  不依赖语义召回，工具 schema 不受影响。
 - IA 常量与 tab 归一化在 `apps/webui/src/scripts/user-center.ts`（纯函数，带单测）。
 - 画像/行为链是**用户级、跨会话**资产，因此入口在用户中心而非系统设置，也不作为右侧栏会话级 tab（右侧栏 Trace/Iterations/日志/存储 均随会话切换）。
 
