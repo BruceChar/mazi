@@ -1,6 +1,7 @@
 /**
  * V2 运行时接线验收：配置解析、懒打开、冷档案、调度 tick、个人记忆管理面。
  */
+import { randomUUID } from 'node:crypto';
 import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -14,6 +15,7 @@ import { MemoryV2PersonalService } from '../src/memory/v2/personal.js';
 import { MemoryV2Runtime, memoryV2ConfigFor } from '../src/memory/v2/runtime.js';
 
 const dirs: string[] = [];
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu;
 
 function tempDir(): string {
     const dir = mkdtempSync(join(tmpdir(), 'mazi-memory-v2-'));
@@ -161,6 +163,44 @@ describe('memory v2 runtime wiring', () => {
         expect(forgotten?.status).toBe('tombstoned');
         const rows = await service.list({ status: 'all' });
         expect(rows.some((row) => row.id === corrected!.id)).toBe(false);
+        await runtime.close();
+    });
+
+    it('非 UUID 业务 key 不直接落主键：生成 UUID 并保留 legacy 溯源', async () => {
+        const base = tempDir();
+        const embedding = new LocalHashingEmbedding('hashing-768@v1');
+        const runtime = new AsyncMemoryV2(() =>
+            MemoryV2Runtime.open({
+                dataDir: join(base, 'pg'),
+                archiveDir: join(base, 'cold'),
+                embedding,
+                distiller: new FakeDistiller(),
+                tickMs: 3_600_000,
+            }),
+        );
+        const service = new MemoryV2PersonalService(() => runtime.requireRuntime(), embedding);
+
+        const written = await service.rememberExplicit({
+            id: 'preference:local:displayName',
+            kind: 'preference',
+            text: '称呼：小马',
+            userId: 'local',
+        });
+        expect(written.id).toMatch(UUID_PATTERN);
+        const core = await runtime.requireRuntime();
+        const row = await core.repository.findById(written.id);
+        expect(row?.sourceRef).toMatchObject({
+            legacy: { store: 'api_memory', id: 'preference:local:displayName' },
+        });
+
+        const passedUuid = randomUUID();
+        const kept = await service.rememberExplicit({
+            id: passedUuid,
+            kind: 'fact',
+            text: '主键已是 UUID 时原样保留',
+            userId: 'local',
+        });
+        expect(kept.id).toBe(passedUuid);
         await runtime.close();
     });
 });

@@ -183,6 +183,8 @@ CREATE INDEX idx_mem_session   ON memories(source_session_id)
                                WHERE type='episodic' AND status='active';
 ```
 
+**主键契约**：`id` 是 UUID 主键，写入侧不得把业务 key 直接落库。调用方传入非 UUID 标识（如偏好写入的 `preference:local:displayName`）时，适配器生成新的 UUID 主键，原标识只保留在 `source_ref.legacy`（`{ store, id }`）用于溯源；传入合法 UUID 时原样保留。
+
 注：无 hit_count/adopted_count/last_hit_at 字段——一律由 memory_usage 聚合。`until_event` 语义：expires_at=NULL 且 valid_to=NULL，持续到被取代或事件标记。
 **ttl_hint 写入规则**：
 

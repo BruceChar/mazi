@@ -10,6 +10,7 @@ import type { PersonalMemoryPort } from '../personal-memory-port.js';
 import type { MemoryItem, MemoryQuery, MemoryStatus } from '../store.js';
 import type { EmbeddingPort, MemoryRow, MemoryType, TtlHint } from './contract.js';
 import { MemoryCorrection } from './correction.js';
+import { memoryIdFor } from './id.js';
 import type { MemoryV2Runtime } from './runtime.js';
 
 const DEFAULT_IMPORTANCE: Record<MemoryType, number> = {
@@ -177,7 +178,7 @@ export class MemoryV2PersonalService implements PersonalMemoryPort {
         const existing = await repository.findActiveByKey(type, dedupKey);
         if (existing[0] !== undefined) return this.toItem(existing[0]);
 
-        const id = input.id ?? randomUUID();
+        const id = memoryIdFor(input.id);
         const observedAt = this.now();
         const confidence = needsReview ? 0.5 : 0.9;
         const importance = input.importance ?? DEFAULT_IMPORTANCE[type];
