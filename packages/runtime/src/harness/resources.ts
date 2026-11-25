@@ -60,6 +60,8 @@ function embeddingFor(memory: RuntimeConfig['memory']): EmbeddingPort {
         model: remote.model,
         ...(apiKey !== undefined ? { apiKey } : {}),
         ...(remote.timeoutMs !== undefined ? { timeoutMs: remote.timeoutMs } : {}),
+        ...(remote.queryPrefix !== undefined ? { queryPrefix: remote.queryPrefix } : {}),
+        ...(remote.documentPrefix !== undefined ? { documentPrefix: remote.documentPrefix } : {}),
         ...(remote.modelVersion !== undefined ? { modelVersion: remote.modelVersion } : {}),
     });
 }

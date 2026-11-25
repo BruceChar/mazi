@@ -5,13 +5,17 @@
  * 维度不符直接拒绝，避免把错误向量写进 pgvector 后用余弦悄悄算错。
  * 调用失败不降级为本地哈希：存储向量与查询向量必须同模型同维度。
  */
-import type { EmbeddingPort } from './contract.js';
+import type { EmbeddingPort, EmbeddingPurpose } from './contract.js';
 
 export interface OpenAICompatibleEmbeddingOptions {
     readonly baseUrl: string;
     readonly model: string;
     readonly apiKey?: string;
     readonly timeoutMs?: number;
+    /** 检索 query 的任务前缀，如 `search_query: `；缺省不加。 */
+    readonly queryPrefix?: string;
+    /** 入库文档的任务前缀，如 `search_document: `；缺省不加。 */
+    readonly documentPrefix?: string;
     /** 覆盖 modelVersion；缺省由 model + 维度生成。 */
     readonly modelVersion?: string;
     readonly fetchImpl?: typeof fetch;
@@ -40,8 +44,9 @@ export class OpenAICompatibleEmbedding implements EmbeddingPort {
         this.fetchImpl = options.fetchImpl ?? fetch;
     }
 
-    async embed(text: string): Promise<readonly number[]> {
-        const body = JSON.stringify({ model: this.options.model, input: text });
+    async embed(text: string, purpose: EmbeddingPurpose = 'document'): Promise<readonly number[]> {
+        const input = `${this.prefixFor(purpose)}${text}`;
+        const body = JSON.stringify({ model: this.options.model, input });
         let response: Response;
         try {
             response = await this.fetchImpl(this.url, {
@@ -78,5 +83,10 @@ export class OpenAICompatibleEmbedding implements EmbeddingPort {
             throw new Error(`embedding 含非有限数值（${this.options.model}）`);
         }
         return vector;
+    }
+
+    private prefixFor(purpose: EmbeddingPurpose): string {
+        const prefix = purpose === 'query' ? this.options.queryPrefix : this.options.documentPrefix;
+        return prefix ?? '';
     }
 }

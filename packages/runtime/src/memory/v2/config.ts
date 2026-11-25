@@ -51,7 +51,7 @@ export const MEMORY_V2_BASELINE: MemoryV2Baseline = {
     injectionConfidence: 0.5,
     candidateLimit: 50,
     injectionTopK: 8,
-    minCosine: 0.2,
+    minCosine: 0.6,
     retentionDays: 365,
     summaryAfterDays: 90,
     ttlDays: { days: 7, weeks: 28, months: 180 },

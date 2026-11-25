@@ -134,10 +134,13 @@ export interface DistillOutput {
 }
 
 /** 向量化端口：维度固定 768；实现负责重试与超时，不抛给写事务。 */
+/** query 与 document 必须使用同一模型的不同任务前缀（如 Nomic）。 */
+export type EmbeddingPurpose = 'query' | 'document';
+
 export interface EmbeddingPort {
     readonly modelVersion: string;
     readonly dimensions: 768;
-    embed(text: string): Promise<readonly number[]>;
+    embed(text: string, purpose?: EmbeddingPurpose): Promise<readonly number[]>;
 }
 
 /** 蒸馏端口：一次调用处理一个 job（immediate 段或合并后的会话段）。 */

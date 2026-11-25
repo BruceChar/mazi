@@ -403,7 +403,7 @@ export class MemoryIngestor {
                       plan.turns.map((turn) => turn.turnId),
                   )
                 : quoteSetKey(refs);
-        const embedding = await this.embedding.embed(embeddingText(draft));
+        const embedding = await this.embedding.embed(embeddingText(draft), 'document');
         return {
             draft,
             sessionId: plan.sessionId,
@@ -470,7 +470,7 @@ export class MemoryIngestor {
             turnId: evidence.turnId,
             quoteHash: quoteHash(evidence.quote),
         }));
-        const embedding = await this.embedding.embed(embeddingText(draft));
+        const embedding = await this.embedding.embed(embeddingText(draft), 'document');
         return {
             draft,
             sessionId,

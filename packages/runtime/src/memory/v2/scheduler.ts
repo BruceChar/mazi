@@ -73,6 +73,8 @@ export class MemoryScheduler {
             void this.tick();
         }, this.tickMs);
         this.timer.unref?.();
+        // 启动即跑一轮：换 embedding 模型后不必等首个 5 分钟周期才回填。
+        void this.tick();
     }
 
     async stop(): Promise<void> {
@@ -209,7 +211,7 @@ export class MemoryScheduler {
         for (const memory of await this.repository.listMissingEmbeddings(
             this.embedding.modelVersion,
         )) {
-            const vector = await this.embedding.embed(memory.content);
+            const vector = await this.embedding.embed(memory.content, 'document');
             await this.repository.updateEmbedding(memory.id, vector, this.embedding.modelVersion);
             count += 1;
         }

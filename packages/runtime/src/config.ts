@@ -145,6 +145,10 @@ export interface RuntimeMemoryEmbeddingConfig {
     apiKeyEnv?: string;
     /** 单次请求超时，缺省 20s。 */
     timeoutMs?: number;
+    /** 检索 query 的任务前缀；不同模型前缀不同，缺省不加。 */
+    queryPrefix?: string;
+    /** 入库文档的任务前缀，缺省不加。 */
+    documentPrefix?: string;
     /** 覆盖写入行 embedding_model_version；缺省 model@768。 */
     modelVersion?: string;
 }

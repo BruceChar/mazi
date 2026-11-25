@@ -189,7 +189,7 @@ export class MemoryV2PersonalService implements PersonalMemoryPort {
         };
         let embedding: readonly number[] | null = null;
         try {
-            embedding = await this.embedding.embed(input.text);
+            embedding = await this.embedding.embed(input.text, 'document');
         } catch {
             embedding = null;
         }

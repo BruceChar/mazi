@@ -470,7 +470,9 @@ COMMIT;
   match     = entity/topic 命中 ? 1 : 0
   score     = 0.45*sim_n + 0.15*confidence + 0.15*recency
             + 0.15*importance + 0.10*match
-注入：top 5~8
+注入阈值：cosine >= 0.6 或 match = 1（entity/topic 显式命中）
+注入：阈值内 top 5~8
+检索 query：当前 goal.statement + 最近 3 轮对话（单轮截断 400 码点）
 ```
 
 **privacy_class 处理规则**：
@@ -519,6 +521,8 @@ Phase1 默认 `LocalHashingEmbedding`（`hashing-768@v1`，字符 n-gram，无�
     "embedding": {
       "baseUrl": "http://127.0.0.1:11434/v1",
       "model": "nomic-embed-text",
+      "queryPrefix": "search_query: ",
+      "documentPrefix": "search_document: ",
       "apiKeyEnv": "MAZI_EMBEDDING_API_KEY",
       "timeoutMs": 20000
     }
@@ -530,7 +534,8 @@ Phase1 默认 `LocalHashingEmbedding`（`hashing-768@v1`，字符 n-gram，无�
 
 - 只接受 **768 维**结果（V2 `vector(768)` 固定）；维度不符直接拒绝，不静默截断或补齐。
 - `apiKeyEnv` 缺省不发 Authorization；本地 Ollama 不需要 Key。
-- `modelVersion` 缺省 `model@768`；换模型后 scheduler 按版本差异自动回填所有行。
+- Nomic 必须在 query 前加 `search_query: `、在入库文本前加 `search_document: `；不加前缀会把中文基线拉到 0.5 以上，0.2 阈值下几乎全量通过。
+- `modelVersion` 缺省 `model@768`；换模型或换前缀后必须改版本，scheduler 启动即跑一轮并按版本差异回填所有行。
 - 请求失败不降级为本地哈希：查询向量与存储向量必须同模型同维度，否则余弦无意义。
 
 ---
@@ -740,7 +745,7 @@ needs_review：连续 ≥2 次 contradicted 置位
 
 | 注入 confidence 门槛 | 0.5 | §7.1 |
 
-| 注入 cosine 下限 | 0.2（match=1 例外） | §7.1 |
+| 注入 cosine 下限 | 0.6（match=1 例外） | §7.1 |
 
 
 

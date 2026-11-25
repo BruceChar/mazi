@@ -74,7 +74,7 @@ export class MemoryRetrieval {
         const trimmed = query.trim();
         if (trimmed.length === 0) return { candidates: 0, items: [] };
 
-        const vector = await this.embedding.embed(trimmed);
+        const vector = await this.embedding.embed(trimmed, 'query');
         const rows = await this.repository.listNearest(
             vector,
             this.baseline.candidateLimit,

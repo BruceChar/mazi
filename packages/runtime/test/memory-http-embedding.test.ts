@@ -69,6 +69,27 @@ describe('OpenAICompatibleEmbedding', () => {
         expect(embedding.modelVersion).toContain('nomic-embed-text@768');
     });
 
+    it('按用途添加 query / document 任务前缀', async () => {
+        const seen: string[] = [];
+        const baseUrl = await start((body) => {
+            seen.push(String(body.input));
+            return {
+                status: 200,
+                body: { data: [{ embedding: Array.from({ length: 768 }, () => 0.25) }] },
+            };
+        });
+        const embedding = new OpenAICompatibleEmbedding({
+            baseUrl,
+            model: 'nomic-embed-text',
+            queryPrefix: 'search_query: ',
+            documentPrefix: 'search_document: ',
+        });
+
+        await embedding.embed('年龄', 'query');
+        await embedding.embed('我今年34', 'document');
+        expect(seen).toEqual(['search_query: 年龄', 'search_document: 我今年34']);
+    });
+
     it('维度不等于 768 时拒绝，避免污染 pgvector 列', async () => {
         const baseUrl = await start(() => ({
             status: 200,

@@ -303,7 +303,7 @@ export async function importV1Memory(options: V1MigrationOptions): Promise<V1Mig
             batch.map(async (candidate) => {
                 let embedding: readonly number[] = [];
                 try {
-                    embedding = await options.embedding.embed(candidate.content);
+                    embedding = await options.embedding.embed(candidate.content, 'document');
                 } catch {
                     embedding = [];
                 }
