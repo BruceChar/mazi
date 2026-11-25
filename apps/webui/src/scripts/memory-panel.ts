@@ -41,6 +41,43 @@ export interface MemoryPanelSummary {
     archived: number;
 }
 
+export interface MemoryIdentityOption {
+    id: string;
+    label: string;
+}
+
+export const DEFAULT_MEMORY_IDENTITY = 'local';
+
+export function memoryIdentityLabel(identity: string): string {
+    if (identity === 'local') return '本机用户';
+    if (identity === 'all') return '全部身份';
+    return identity;
+}
+
+/**
+ * 身份选项：优先使用本地记忆里真实出现过的 userId，并保留当前选中值。
+ * V2 是单用户库，通常只会有 local；V1 或多用户数据存在时会自动多出选项。
+ */
+export function memoryIdentityOptions(
+    items: readonly MemoryPanelItem[],
+    selected: string = DEFAULT_MEMORY_IDENTITY,
+): readonly MemoryIdentityOption[] {
+    const ids = new Set<string>([DEFAULT_MEMORY_IDENTITY]);
+    const current = selected.trim();
+    if (current.length > 0) ids.add(current);
+    for (const item of items) {
+        const itemUserId = item.userId?.trim();
+        if (itemUserId !== undefined && itemUserId.length > 0) ids.add(itemUserId);
+    }
+    return [...ids]
+        .sort((left, right) => {
+            if (left === DEFAULT_MEMORY_IDENTITY) return -1;
+            if (right === DEFAULT_MEMORY_IDENTITY) return 1;
+            return left.localeCompare(right, 'zh-CN');
+        })
+        .map((id) => ({ id, label: memoryIdentityLabel(id) }));
+}
+
 export const MEMORY_PANEL_STATUS_OPTIONS: readonly {
     id: MemoryPanelStateFilter;
     label: string;

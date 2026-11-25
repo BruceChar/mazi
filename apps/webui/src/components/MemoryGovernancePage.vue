@@ -18,6 +18,7 @@ import {
     formatMemoryPanelTime,
     groupMemoryPanel,
     memoryConfidenceLabel,
+    memoryIdentityOptions,
     memoryKindLabel,
     memoryPanelState,
     memoryPanelStateLabel,
@@ -64,6 +65,7 @@ const visibleCount = computed(() =>
     visibleGroups.value.reduce((total, group) => total + group.count, 0),
 );
 const summary = computed(() => summarizeMemoryPanel(rows.value));
+const identityOptions = computed(() => memoryIdentityOptions(rows.value, userId.value));
 
 onMounted(load);
 
@@ -276,7 +278,15 @@ async function fetchRows(normalizedUserId) {
         <div class="memory-context">
             <label>
                 身份
-                <input v-model="userId" @change="load" />
+                <select v-model="userId" @change="load">
+                    <option
+                        v-for="option in identityOptions"
+                        :key="option.id"
+                        :value="option.id"
+                    >
+                        {{ option.label }}
+                    </option>
+                </select>
             </label>
             <span v-if="projectId" class="memory-project">
                 项目 <code>{{ projectId }}</code>
@@ -555,8 +565,9 @@ async function fetchRows(normalizedUserId) {
     align-items: center;
     gap: 5px;
 }
-.memory-context input {
-    width: 120px;
+.memory-context select {
+    width: auto;
+    min-width: 110px;
 }
 .memory-project code {
     font-size: 10px;

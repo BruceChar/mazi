@@ -7,6 +7,8 @@ import {
     groupMemoryPanel,
     memoryCategoryOf,
     memoryConfidenceLabel,
+    memoryIdentityLabel,
+    memoryIdentityOptions,
     memoryKindLabel,
     memoryPanelState,
     memoryPanelStateLabel,
@@ -159,6 +161,29 @@ describe('memory-panel（用户中心记忆面板纯函数）', () => {
         expect(emptyProfile).toHaveLength(1);
         expect(emptyProfile[0]?.label).toBe('画像记忆');
         expect(emptyProfile[0]?.count).toBe(0);
+    });
+
+    it('身份选项：从本地记忆的真实 userId 汇总，保留当前值并优先列本机', () => {
+        const rows = [
+            item({ id: 'a', userId: 'Bruce' }),
+            item({ id: 'b', userId: 'local' }),
+            item({ id: 'c', userId: 'Alice' }),
+            item({ id: 'd', userId: 'Bruce' }),
+            item({ id: 'e', userId: '   ' }),
+        ];
+        const options = memoryIdentityOptions(rows, 'Bruce');
+        expect(options.map((option) => option.id)).toEqual(['local', 'Alice', 'Bruce']);
+        expect(options.map((option) => option.label)).toEqual(['本机用户', 'Alice', 'Bruce']);
+        expect(memoryIdentityOptions(rows, 'Zoe').map((option) => option.id)).toEqual([
+            'local',
+            'Alice',
+            'Bruce',
+            'Zoe',
+        ]);
+        expect(memoryIdentityOptions([], '').map((option) => option.id)).toEqual(['local']);
+        expect(memoryIdentityLabel('local')).toBe('本机用户');
+        expect(memoryIdentityLabel('all')).toBe('全部身份');
+        expect(memoryIdentityLabel('Bruce')).toBe('Bruce');
     });
 
     it('展示文案：类型 / 置信度 / 来源 / 时间有稳定兜底', () => {
