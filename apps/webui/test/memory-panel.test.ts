@@ -163,6 +163,18 @@ describe('memory-panel（用户中心记忆面板纯函数）', () => {
         expect(emptyProfile[0]?.count).toBe(0);
     });
 
+    it('后端语义召回结果不再按字面 query 二次过滤', () => {
+        const rows = [item({ id: 'age', kind: 'fact', text: '我今年34' })];
+        expect(
+            filterMemoryPanel(rows, { query: '年龄', queryAppliedByServer: true }).map(
+                (row) => row.id,
+            ),
+        ).toEqual(['age']);
+        expect(
+            filterMemoryPanel(rows, { query: '年龄', queryAppliedByServer: false }),
+        ).toHaveLength(0);
+    });
+
     it('关键词匹配覆盖分类名，输入情境 / 行为可以直接召回整类明细', () => {
         const rows = [
             item({ id: 'episode', kind: 'episode', text: '排查一次建库失败' }),

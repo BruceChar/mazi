@@ -32,6 +32,8 @@ export interface MemoryPanelFilters {
     kind?: string;
     category?: MemoryCategoryId | 'all';
     query?: string;
+    /** 后端已按语义召回执行 query；前端只做治理维度过滤，不再按字面二次筛。 */
+    queryAppliedByServer?: boolean;
 }
 
 export interface MemoryPanelSummary {
@@ -253,7 +255,7 @@ export function filterMemoryPanel(
         if (status !== 'all' && memoryPanelState(item) !== status) return false;
         if (kind && item.kind !== kind) return false;
         if (category !== 'all' && memoryCategoryOf(item) !== category) return false;
-        if (!query) return true;
+        if (!query || filters.queryAppliedByServer === true) return true;
         return haystackOf(item).includes(query);
     });
 }

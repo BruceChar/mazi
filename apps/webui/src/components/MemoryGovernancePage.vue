@@ -52,13 +52,18 @@ const form = ref({
 });
 
 const sortedRows = computed(() => sortMemoryPanel(rows.value));
+const queryAppliedByServer = computed(() => appliedQuery.value.length > 0);
 const queryRows = computed(() =>
-    filterMemoryPanel(sortedRows.value, { query: appliedQuery.value }),
+    filterMemoryPanel(sortedRows.value, {
+        query: appliedQuery.value,
+        queryAppliedByServer: queryAppliedByServer.value,
+    }),
 );
 const statusRows = computed(() =>
     filterMemoryPanel(sortedRows.value, {
         status: statusFilter.value,
         query: appliedQuery.value,
+        queryAppliedByServer: queryAppliedByServer.value,
     }),
 );
 const categoryCounts = computed(() => countMemoryCategories(statusRows.value));
@@ -66,6 +71,7 @@ const visibleGroups = computed(() =>
     groupMemoryPanel(sortedRows.value, {
         status: statusFilter.value,
         query: appliedQuery.value,
+        queryAppliedByServer: queryAppliedByServer.value,
         category: categoryFilter.value,
     }),
 );
@@ -233,7 +239,7 @@ async function fetchRows(normalizedUserId) {
             <div class="memory-search">
                 <input
                     v-model="query"
-                    placeholder="按关键词召回…"
+                    placeholder="按语义召回…"
                     @keydown.enter="load"
                 />
                 <button type="button" :disabled="loading" @click="load">
@@ -357,7 +363,7 @@ async function fetchRows(normalizedUserId) {
             还没有长期记忆。后续会话的显式事实与候选会出现在这里。
         </div>
         <div v-else-if="!visibleCount && categoryFilter === 'all'" class="empty-hint">
-            当前筛选下没有记忆，试试调整关键词、状态或切换到「全部分类」。
+            当前筛选下没有记忆，换个说法召回，或检查状态与分类筛选。
         </div>
         <div v-else class="memory-groups">
             <section
