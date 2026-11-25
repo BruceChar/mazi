@@ -29,6 +29,7 @@ function typeFor(kind: string): { type: MemoryType; ttlHint: TtlHint } {
         return { type: 'episodic', ttlHint: 'until_event' };
     }
     if (kind === 'profile' || kind === 'trait') return { type: 'trait', ttlHint: 'durable' };
+    if (kind === 'causal') return { type: 'causal', ttlHint: 'durable' };
     if (kind === 'decision') return { type: 'fact_durable', ttlHint: 'durable' };
     return { type: 'fact_durable', ttlHint: 'durable' };
 }

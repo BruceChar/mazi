@@ -136,6 +136,13 @@ describe('memory v2 runtime wiring', () => {
         });
         expect(explicit).toMatchObject({ kind: 'behavior', status: 'active' });
 
+        const causal = await service.rememberExplicit({
+            kind: 'causal',
+            text: '父目录不存在时直接打开 PGlite 会失败，因此建库前必须先创建 dataDir',
+            userId: 'u1',
+        });
+        expect(causal).toMatchObject({ kind: 'causal', tags: ['causal'] });
+
         const candidate = await service.rememberCandidate({
             kind: 'fact',
             text: '我可能下周去上海',
