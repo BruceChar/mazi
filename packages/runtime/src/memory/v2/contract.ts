@@ -391,7 +391,11 @@ export interface MemoryRepository {
     listByEntity(entity: string): Promise<MemoryRow[]>;
     listAllMemories(): Promise<MemoryRow[]>;
     listReview(): Promise<MemoryRow[]>;
-    listNearest(embedding: readonly number[], limit: number): Promise<NearestMemoryRow[]>;
+    listNearest(
+        embedding: readonly number[],
+        limit: number,
+        modelVersion?: string,
+    ): Promise<NearestMemoryRow[]>;
     listMissingEmbeddings(modelVersion: string): Promise<MemoryRow[]>;
     scanSharedSource(
         refs: readonly SourceRef[],

@@ -137,8 +137,22 @@ export type RuntimeMemoryMode = 'legacy' | 'v2';
 /** V2 蒸馏器来源：llm=运行时 provider；fake=仅测试/演练（确定性规则）。 */
 export type RuntimeMemoryDistiller = 'llm' | 'fake';
 
+export interface RuntimeMemoryEmbeddingConfig {
+    /** OpenAI 兼容 /embeddings 的 base URL，如 http://127.0.0.1:11434/v1 */
+    baseUrl: string;
+    model: string;
+    /** 从环境变量读 API Key；缺省不发 Authorization。 */
+    apiKeyEnv?: string;
+    /** 单次请求超时，缺省 20s。 */
+    timeoutMs?: number;
+    /** 覆盖写入行 embedding_model_version；缺省 model@768。 */
+    modelVersion?: string;
+}
+
 export interface RuntimeMemoryConfig {
     mode?: RuntimeMemoryMode;
+    /** 真实 embedding 通道；缺省用本地 hashing-768。 */
+    embedding?: RuntimeMemoryEmbeddingConfig;
     /** PGlite 数据目录；null = 进程内（仅测试）。缺省 $MAZI_HOME/memory/pgdata。 */
     dataDir?: string | null;
     /** JSONL 冷档案目录。缺省 $MAZI_HOME/memory/cold_archive。 */

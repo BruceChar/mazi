@@ -712,14 +712,19 @@ export class PgliteMemoryRepository implements MemoryRepository {
         return rows.map(mapMemoryRow);
     }
 
-    async listNearest(embedding: readonly number[], limit: number): Promise<NearestMemoryRow[]> {
+    async listNearest(
+        embedding: readonly number[],
+        limit: number,
+        modelVersion?: string,
+    ): Promise<NearestMemoryRow[]> {
         const rows = await this.db.query<RawMemoryRow & { cosine: number }>(
             `SELECT ${MEMORY_SELECT}, 1 - (embedding <=> $1::vector(768)) AS cosine
              FROM memories
              WHERE status = 'active' AND injection_blocked = false AND embedding IS NOT NULL
+               AND ($3::text IS NULL OR embedding_model_version = $3)
              ORDER BY embedding <=> $1::vector(768)
              LIMIT $2`,
-            [vectorToParam(embedding), limit],
+            [vectorToParam(embedding), limit, modelVersion ?? null],
         );
         return rows.map((row) => ({ ...mapMemoryRow(row), cosine: Number(row.cosine) }));
     }

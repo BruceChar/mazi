@@ -75,7 +75,11 @@ export class MemoryRetrieval {
         if (trimmed.length === 0) return { candidates: 0, items: [] };
 
         const vector = await this.embedding.embed(trimmed);
-        const rows = await this.repository.listNearest(vector, this.baseline.candidateLimit);
+        const rows = await this.repository.listNearest(
+            vector,
+            this.baseline.candidateLimit,
+            this.embedding.modelVersion,
+        );
         const now = this.now();
         const sceneText = opts.sceneText ?? trimmed;
         const ranked = rows
@@ -88,6 +92,10 @@ export class MemoryRetrieval {
                 score: scoreCandidate(item.candidate, now).total,
             }))
             .filter((item) => opts.excludeIds?.includes(item.candidate.id) !== true)
+            .filter(
+                (item) =>
+                    item.candidate.match === 1 || item.candidate.cosine >= this.baseline.minCosine,
+            )
             .sort((left, right) => compareRank(left, right));
 
         const topK = opts.topK ?? this.baseline.injectionTopK;

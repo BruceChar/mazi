@@ -507,6 +507,32 @@ COMMIT;
 - 去重：画像命中 id 进入 `excludeIds`，检索块不再重复注入同一条记忆。
 - 冲突：画像只作协作默认，用户当前明确指令优先；fresh 会话跳过投影。
 
+### 7.4 Embedding 通道
+
+Phase1 默认 `LocalHashingEmbedding`（`hashing-768@v1`，字符 n-gram，无外部依赖）。
+要启用真实语义向量，在 `settings.json` 的 `memory.embedding` 配 OpenAI 兼容 `/embeddings`：
+
+```json
+{
+  "memory": {
+    "mode": "v2",
+    "embedding": {
+      "baseUrl": "http://127.0.0.1:11434/v1",
+      "model": "nomic-embed-text",
+      "apiKeyEnv": "MAZI_EMBEDDING_API_KEY",
+      "timeoutMs": 20000
+    }
+  }
+}
+```
+
+约束：
+
+- 只接受 **768 维**结果（V2 `vector(768)` 固定）；维度不符直接拒绝，不静默截断或补齐。
+- `apiKeyEnv` 缺省不发 Authorization；本地 Ollama 不需要 Key。
+- `modelVersion` 缺省 `model@768`；换模型后 scheduler 按版本差异自动回填所有行。
+- 请求失败不降级为本地哈希：查询向量与存储向量必须同模型同维度，否则余弦无意义。
+
 ---
 
 ## 8. 生命周期与纠错
@@ -713,6 +739,8 @@ needs_review：连续 ≥2 次 contradicted 置位
 | job 转人工阈值 | attempt_count ≥ 3 → failed | §6.3 |
 
 | 注入 confidence 门槛 | 0.5 | §7.1 |
+
+| 注入 cosine 下限 | 0.2（match=1 例外） | §7.1 |
 
 
 

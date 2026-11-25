@@ -29,6 +29,8 @@ export interface MemoryV2Baseline {
     /** 召回粗筛条数与注入上限。 */
     readonly candidateLimit: number;
     readonly injectionTopK: number;
+    /** 原始余弦相似度下限；低于该值且无 entity/topic 命中的记忆不进入注入块。 */
+    readonly minCosine: number;
     /** 冷档案保留期与摘要层生成时间（天）。 */
     readonly retentionDays: number;
     readonly summaryAfterDays: number;
@@ -49,6 +51,7 @@ export const MEMORY_V2_BASELINE: MemoryV2Baseline = {
     injectionConfidence: 0.5,
     candidateLimit: 50,
     injectionTopK: 8,
+    minCosine: 0.2,
     retentionDays: 365,
     summaryAfterDays: 90,
     ttlDays: { days: 7, weeks: 28, months: 180 },

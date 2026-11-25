@@ -127,21 +127,48 @@ describe('M5 召回与重排', () => {
         expect(result.block).toContain('历史记忆参考');
     });
 
+    it('余弦低于 minCosine 且无 entity/topic 命中时不注入；命中例外', async () => {
+        const { repo, retrieval } = await make();
+        await seed(repo, { content: '用户喜欢猫' });
+        await seed(repo, {
+            content: '敏感偏好',
+            privacyClass: 'sensitive',
+            entity: '张三',
+        });
+
+        expect((await retrieval.retrieve('后端')).items).toHaveLength(0);
+        const matched = await retrieval.retrieve('张三');
+        expect(matched.items.map((item) => item.candidate.content)).toEqual(['敏感偏好']);
+    });
+
+    it('excludeIds：已由稳定画像块注入的记忆不再进入检索块', async () => {
+        const { repo, retrieval } = await make();
+        const kept = await seed(repo, { content: '后端' });
+        const excluded = await seed(repo, { content: '后端工程师' });
+
+        const result = await retrieval.retrieve('后端', { excludeIds: [excluded] });
+        expect(result.items.map((item) => item.candidate.id)).toEqual([kept]);
+    });
+
     it('硬过滤：低置信、injection_blocked、已过期、非 active 都不可注入', async () => {
         const { repo, retrieval } = await make();
         await seed(repo, { content: '低置信', confidence: 0.4 });
         await seed(repo, { content: '隐私封锁', injectionBlocked: true });
         await seed(repo, { content: '已过期', expiresAt: new Date('2026-11-24T00:00:00.000Z') });
         await seed(repo, { content: '旧版本', status: 'superseded' });
-        await seed(repo, { content: '正常' });
+        await seed(repo, { content: '后端正常', topic: '后端' });
 
         const result = await retrieval.retrieve('后端', { topK: 5 });
-        expect(result.items.map((item) => item.candidate.content)).toEqual(['正常']);
+        expect(result.items.map((item) => item.candidate.content)).toEqual(['后端正常']);
     });
 
     it('conditions：场景文本不含 v 时跳过，含时注入', async () => {
         const { repo, retrieval } = await make();
-        await seed(repo, { content: '内部方案 A', conditions: 'scene=技术讨论;audience=同事' });
+        await seed(repo, {
+            content: '内部方案 A',
+            topic: '方案',
+            conditions: 'scene=技术讨论;audience=同事',
+        });
         expect(
             (await retrieval.retrieve('方案', { sceneText: '产品评审 客户' })).items,
         ).toHaveLength(0);

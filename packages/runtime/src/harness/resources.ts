@@ -16,6 +16,7 @@ import type { DistillerPort, EmbeddingPort } from '../memory/v2/contract.js';
 import { FakeDistiller } from '../memory/v2/distill/fake.js';
 import { LlmDistiller } from '../memory/v2/distill/llm.js';
 import { LocalHashingEmbedding } from '../memory/v2/embedding.js';
+import { OpenAICompatibleEmbedding } from '../memory/v2/http-embedding.js';
 import { MemoryV2PersonalService } from '../memory/v2/personal.js';
 import { MemoryV2Runtime, memoryV2ConfigFor } from '../memory/v2/runtime.js';
 import { BehaviorRecorder } from '../observability/behavior-recorder.js';
@@ -43,6 +44,24 @@ function defaultDistiller(config: RuntimeConfig, options: RunOptions): Distiller
         );
     }
     return new LlmDistiller(provider);
+}
+
+function embeddingFor(memory: RuntimeConfig['memory']): EmbeddingPort {
+    const remote = memory?.embedding;
+    if (remote === undefined) {
+        return new LocalHashingEmbedding(memory?.embeddingModelVersion ?? 'hashing-768@v1');
+    }
+    const apiKey =
+        remote.apiKeyEnv !== undefined && remote.apiKeyEnv.length > 0
+            ? process.env[remote.apiKeyEnv]
+            : undefined;
+    return new OpenAICompatibleEmbedding({
+        baseUrl: remote.baseUrl,
+        model: remote.model,
+        ...(apiKey !== undefined ? { apiKey } : {}),
+        ...(remote.timeoutMs !== undefined ? { timeoutMs: remote.timeoutMs } : {}),
+        ...(remote.modelVersion !== undefined ? { modelVersion: remote.modelVersion } : {}),
+    });
 }
 
 /**
@@ -90,9 +109,7 @@ export class RuntimeResources {
                         : {},
                 ),
         );
-        this.embedding =
-            options.memoryV2?.embedding ??
-            new LocalHashingEmbedding(config.memory?.embeddingModelVersion ?? 'hashing-768@v1');
+        this.embedding = options.memoryV2?.embedding ?? embeddingFor(config.memory);
         const v2Config = memoryV2ConfigFor(config);
         this.memoryV2 =
             v2Config === undefined

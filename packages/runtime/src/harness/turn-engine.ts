@@ -6,11 +6,12 @@ import { newHarnessEvent } from '../events/index.js';
 import { rollupAcceptance } from '../gts/acceptance.js';
 import { planGoalTree } from '../gts/goal-planner.js';
 import { type ParsedGoalPlan, planNegotiation } from '../gts/negotiation.js';
-import { projectSessionProfile, type SessionProfile } from '../memory/profile.js';
 import type { PlannedTask } from '../gts/plan-graph.js';
 import { validatePlanGraph } from '../gts/plan-graph.js';
 import type { ReplanPlanner } from '../gts/replan.js';
 import type { TaskPlannerHistoryEntry } from '../gts/task-planner.js';
+import { projectSessionProfile, type SessionProfile } from '../memory/profile.js';
+import { memoryQueryText } from '../memory/query.js';
 import type { PromptRiskLevel, PromptTaskKind } from '../prompts/index.js';
 import { runGoalTreeDynamic } from '../strategy/dynamic-loop.js';
 import {
@@ -749,7 +750,7 @@ export class TurnEngine {
                     memoryQuery: {
                         rootGoalId,
                         ...memoryContext,
-                        queryText: rootGoal?.statement ?? '',
+                        queryText: memoryQueryText(rootGoal?.statement ?? '', history ?? []),
                         excludeIds: sessionProfile.ids,
                     },
                     memoryWriteContext: memoryContext,
