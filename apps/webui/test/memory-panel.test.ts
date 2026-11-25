@@ -163,6 +163,21 @@ describe('memory-panel（用户中心记忆面板纯函数）', () => {
         expect(emptyProfile[0]?.count).toBe(0);
     });
 
+    it('关键词匹配覆盖分类名，输入情境 / 行为可以直接召回整类明细', () => {
+        const rows = [
+            item({ id: 'episode', kind: 'episode', text: '排查一次建库失败' }),
+            item({ id: 'behavior', kind: 'behavior', text: '先给结论再补证据' }),
+            item({ id: 'fact', kind: 'fact', text: 'API 监听 6294' }),
+        ];
+        expect(filterMemoryPanel(rows, { query: '情境' }).map((row) => row.id)).toEqual([
+            'episode',
+        ]);
+        expect(filterMemoryPanel(rows, { query: '行为' }).map((row) => row.id)).toEqual([
+            'behavior',
+        ]);
+        expect(filterMemoryPanel(rows, { query: '事实' }).map((row) => row.id)).toEqual(['fact']);
+    });
+
     it('身份选项：从本地记忆的真实 userId 汇总，保留当前值并优先列本机', () => {
         const rows = [
             item({ id: 'a', userId: 'Bruce' }),

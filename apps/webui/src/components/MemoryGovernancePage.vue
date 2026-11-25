@@ -33,6 +33,7 @@ const props = defineProps({
 
 const userId = ref(localStorage.getItem('mazi.memory.userId') || 'local');
 const query = ref('');
+const appliedQuery = ref('');
 const statusFilter = ref('all');
 const categoryFilter = ref('all');
 const rows = ref([]);
@@ -51,20 +52,27 @@ const form = ref({
 });
 
 const sortedRows = computed(() => sortMemoryPanel(rows.value));
+const queryRows = computed(() =>
+    filterMemoryPanel(sortedRows.value, { query: appliedQuery.value }),
+);
 const statusRows = computed(() =>
-    filterMemoryPanel(sortedRows.value, { status: statusFilter.value }),
+    filterMemoryPanel(sortedRows.value, {
+        status: statusFilter.value,
+        query: appliedQuery.value,
+    }),
 );
 const categoryCounts = computed(() => countMemoryCategories(statusRows.value));
 const visibleGroups = computed(() =>
     groupMemoryPanel(sortedRows.value, {
         status: statusFilter.value,
+        query: appliedQuery.value,
         category: categoryFilter.value,
     }),
 );
 const visibleCount = computed(() =>
     visibleGroups.value.reduce((total, group) => total + group.count, 0),
 );
-const summary = computed(() => summarizeMemoryPanel(rows.value));
+const summary = computed(() => summarizeMemoryPanel(queryRows.value));
 const identityOptions = computed(() => memoryIdentityOptions(rows.value, userId.value));
 
 onMounted(load);
@@ -74,6 +82,7 @@ async function load() {
     error.value = '';
     notice.value = '';
     pendingDeleteId.value = '';
+    appliedQuery.value = query.value.trim();
     try {
         const normalizedUserId = userId.value.trim() || 'local';
         localStorage.setItem('mazi.memory.userId', normalizedUserId);
@@ -224,7 +233,7 @@ async function fetchRows(normalizedUserId) {
             <div class="memory-search">
                 <input
                     v-model="query"
-                    placeholder="按语义关键词召回…"
+                    placeholder="按关键词召回…"
                     @keydown.enter="load"
                 />
                 <button type="button" :disabled="loading" @click="load">
@@ -348,7 +357,7 @@ async function fetchRows(normalizedUserId) {
             还没有长期记忆。后续会话的显式事实与候选会出现在这里。
         </div>
         <div v-else-if="!visibleCount && categoryFilter === 'all'" class="empty-hint">
-            当前状态筛选下没有记忆，试试切换到「全部」。
+            当前筛选下没有记忆，试试调整关键词、状态或切换到「全部分类」。
         </div>
         <div v-else class="memory-groups">
             <section

@@ -303,6 +303,7 @@ function haystackOf(item: MemoryPanelItem): string {
     return [
         item.text,
         item.kind,
+        memoryCategoryLabel(item),
         item.projectId,
         item.userId,
         item.provenance?.source,
