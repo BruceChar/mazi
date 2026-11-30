@@ -31,7 +31,7 @@ durable execution / evaluation platform。
 | 工具幂等 | 部分 | 同 Task 成功调用可去重，跨进程与不确定副作用仍不安全 |
 | HTTP 请求幂等 | 缺失 | 没有 Idempotency-Key / 请求去重账本 |
 | Goal 级 deadline | 缺失 | 契约有 `timeoutMs` 字段，但执行层未落实 |
-| Eval 超时 | 弱 | 只让 Promise 超时，不中止底层运行 |
+| Eval 超时 | 已修复（2026-11-30） | 超时 abort 底层运行并有限宽限收尾，见 `EVAL_TIMEOUT_ABORT_DESIGN.md` |
 
 ## 2. Eval 与 Langfuse 的差距
 
@@ -141,7 +141,7 @@ Score
 | CLI 工具 | 默认 60s，缺失工具自动安装后的重试默认 30s | 基本可用 |
 | `shell.run` | 默认 120s，限制 1s–600s；`execFile` timeout 终止进程 | 基本可用 |
 | 人工审批 | 默认 300s；未响应 fail-closed 为 `cancelled` | 符合安全原则 |
-| Eval Task | 可配置 `timeoutMs`，但默认未启用；超时只 reject Promise | 不完整 |
+| Eval Task | 运行级 `timeoutMs` 默认 10 分钟；超时 abort 运行、宽限收尾并落 `timedOut` | 已修复 |
 | Goal / Task 总 deadline | GoalContract 有 `timeoutMs` 类型，但执行层未读取和落实 | 缺失 |
 | HTTP 长请求 | API 持有请求直到 Goal 完成 | 不适合真正的长任务 |
 
@@ -150,7 +150,8 @@ Score
 attempt timeout 事实，但 Task 终态无法直接表达 timeout。
 
 Eval 的 `withTimeout()` 没有 AbortSignal。超时后报告已结束，底层 Runtime 仍可能继续
-执行并产生副作用。这是评测可靠性中的高优先级缺陷。
+执行并产生副作用——该缺陷已于 2026-11-30 修复：超时改为 `AbortSignal` 贯穿执行器，
+中止后在有限宽限内收尾，仍未收尾则标 `unsettled`。设计见 `EVAL_TIMEOUT_ABORT_DESIGN.md`。
 
 ### 3.2 取消
 
@@ -376,7 +377,7 @@ POST /runs + Idempotency-Key
 3. `feat(runtime): propagate cancellation into tools and approvals`
 4. `feat(effects): persist effect intent before side effects`
 5. `feat(api): add Idempotency-Key and request deduplication ledger`
-6. `fix(eval): abort runtime when evaluation task times out`
+6. ~~`fix(eval): abort runtime when evaluation task times out`~~ **已修复（2026-11-30）**
 
 ### P1：形成可恢复长任务
 
@@ -407,7 +408,7 @@ POST /runs + Idempotency-Key
 | LR-7 | 运行中工具和审批可被取消；进程型工具在 grace period 后强制终止 |
 | LR-8 | 所有 retry 受总 deadline 和总 attempt budget 约束，并带 jitter |
 | LR-9 | 恢复时校验 model、PromptPack、toolset、policy 和 schema version |
-| LR-10 | Eval timeout 后底层 Runtime 不再继续执行或产生副作用 |
+| LR-10 | Eval timeout 后底层 Runtime 不再继续执行或产生副作用（✅ 2026-11-30，见 `EVAL_TIMEOUT_ABORT_DESIGN.md`） |
 
 ## 7. 官方参考
 
