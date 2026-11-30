@@ -34,6 +34,20 @@ const PERMISSION_CEILINGS = new Set<PermissionLevel>([
     'approved',
 ]);
 
+/** 单任务截止预算：低于 1s 会误伤冷启动，高于 1h 等于没有保护。 */
+const MIN_EVAL_TIMEOUT_MS = 1_000;
+const MAX_EVAL_TIMEOUT_MS = 3_600_000;
+const DEFAULT_EVAL_TIMEOUT_MS = 600_000;
+
+function timeoutOf(value: unknown): number {
+    if (value === undefined || value === null || value === '') return DEFAULT_EVAL_TIMEOUT_MS;
+    const parsed = Number(value);
+    if (!Number.isInteger(parsed) || parsed < MIN_EVAL_TIMEOUT_MS || parsed > MAX_EVAL_TIMEOUT_MS) {
+        throw new ApiError(400, 'timeoutMs 必须是 1000–3600000 之间的整数');
+    }
+    return parsed;
+}
+
 function strings(value: unknown): string[] | undefined {
     if (!Array.isArray(value) || !value.every((item) => typeof item === 'string')) {
         return undefined;
@@ -209,6 +223,7 @@ export class EvalService implements OnApplicationShutdown, OnModuleInit {
         if (rawCeiling && !PERMISSION_CEILINGS.has(rawCeiling as PermissionLevel)) {
             throw new ApiError(400, 'permissionCeiling 非法');
         }
+        const timeoutMs = timeoutOf(body.timeoutMs);
         if (this.active.size > 0) {
             throw new ApiError(409, '已有评测在运行，请先停止或等待完成');
         }
@@ -228,6 +243,7 @@ export class EvalService implements OnApplicationShutdown, OnModuleInit {
             ...(promptPackId ? { promptPackId } : {}),
             ...(workspace ? { workspace } : {}),
             ...(rawCeiling ? { permissionCeiling: rawCeiling as PermissionLevel } : {}),
+            timeoutMs,
             progress: selected.map((task) => ({
                 taskId: task.id,
                 title: task.title,
@@ -392,11 +408,26 @@ export class EvalService implements OnApplicationShutdown, OnModuleInit {
                         ? { promptPackId: active.record.promptPackId }
                         : {}),
                     ...(resumeGoalId !== undefined ? { resumeGoalId } : {}),
+                    timeoutMs: active.record.timeoutMs ?? DEFAULT_EVAL_TIMEOUT_MS,
                 });
-                const aborted = result.observation.aborted === true;
-                item.status = aborted ? 'stopped' : result.success ? 'completed' : 'failed';
+                // 超时优先于「被停止」：它不可 resume，必须落 failed 而不是 stopped。
+                const timedOut = result.observation.timedOut === true;
+                const aborted = !timedOut && result.observation.aborted === true;
+                item.status = timedOut
+                    ? 'failed'
+                    : aborted
+                      ? 'stopped'
+                      : result.success
+                        ? 'completed'
+                        : 'failed';
                 item.endedAt = Date.now();
-                if (!aborted && !result.success) {
+                if (timedOut) {
+                    item.timedOut = true;
+                    item.error = 'eval-timeout';
+                } else {
+                    delete item.timedOut;
+                }
+                if (!timedOut && !aborted && !result.success) {
                     item.error = result.failureCategory ?? '未通过验收';
                 }
                 const index = results.findIndex((candidate) => candidate.task.id === task.id);

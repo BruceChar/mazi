@@ -64,6 +64,7 @@ function runResult(rootGoalId: string, aborted: boolean) {
 function createHarness(gated = false) {
     let rootGoalId = '';
     let aborted = false;
+    let stops = 0;
     let release: (() => void) | undefined;
     const gate = gated
         ? new Promise<void>((resolve) => {
@@ -84,6 +85,7 @@ function createHarness(gated = false) {
         },
         stopGoalTree() {
             aborted = true;
+            stops += 1;
             release?.();
             return true;
         },
@@ -100,6 +102,7 @@ function createHarness(gated = false) {
     return {
         harness,
         release: () => release?.(),
+        stops: () => stops,
     };
 }
 
@@ -296,5 +299,49 @@ describe('eval controller', () => {
         expect(detail.progress).toMatchObject([{ taskId: 'read-report', status: 'completed' }]);
         expect((await second.controller.runs()).runs[0]?.runId).toBe(run.runId);
         second.service.onApplicationShutdown();
+    });
+
+    it('按 timeoutMs 超时：中止 harness，任务落 failed + timedOut，报告计入 timeoutCount', async () => {
+        const controlled = createHarness(true);
+        const { controller, service } = setup(':memory:', controlled.harness);
+        const started = await service.start({ taskIds: ['read-report'], timeoutMs: 1000 });
+        const completed = await waitForStatus(controller, started.runId, 'completed', 'failed', 5000);
+
+        expect(completed.timeoutMs).toBe(1000);
+        expect(completed.progress?.[0]).toMatchObject({
+            status: 'failed',
+            timedOut: true,
+            error: 'eval-timeout',
+        });
+        expect(controlled.stops()).toBeGreaterThan(0);
+        expect(completed.report?.overall).toMatchObject({
+            tasks: 1,
+            successRate: 0,
+            timeoutCount: 1,
+        });
+        service.onApplicationShutdown();
+    });
+
+    it('拒绝越界的 timeoutMs', async () => {
+        const { controller, service } = setup();
+        await expect(
+            controller.run({ taskIds: ['read-report'], timeoutMs: 10 }),
+        ).rejects.toThrow(/timeoutMs/);
+        service.onApplicationShutdown();
+    });
+
+    it('resume 沿用运行级 timeoutMs，不重新取缺省', async () => {
+        const controlled = createHarness(true);
+        const { controller, service } = setup(':memory:', controlled.harness);
+        const started = await service.start({ taskIds: ['read-report'], timeoutMs: 5000 });
+        await waitForStatus(controller, started.runId, 'running', 'running');
+        await controller.stop(started.runId, {});
+        await waitForStatus(controller, started.runId, 'aborted');
+
+        const resumed = await controller.resume(started.runId, {});
+        expect(resumed.timeoutMs).toBe(5000);
+        controlled.release();
+        await waitForStatus(controller, started.runId, 'completed');
+        service.onApplicationShutdown();
     });
 });

@@ -112,6 +112,7 @@ export function aggregateResults(results: readonly EvalTaskResult[]): EvalAggreg
             (sum, result) => sum + (result.observation.memory?.crossProjectLeaks ?? 0),
             0,
         ),
+        timeoutCount: results.filter((result) => result.timedOut === true).length,
         failureCounts: failures,
     };
 }

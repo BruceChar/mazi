@@ -20,6 +20,8 @@ export interface EvalRunTaskProgress {
     rootGoalId?: string;
     startedAt?: number;
     endedAt?: number;
+    /** 由评测 deadline 中止：失败但不同于用户停止，不可 resume。 */
+    timedOut?: boolean;
     error?: string;
 }
 
@@ -34,6 +36,8 @@ export interface EvalRunRecord {
     workspace?: string;
     /** 运行级权限上限；恢复运行时沿用，保证中断前后条件一致。 */
     permissionCeiling?: PermissionLevel;
+    /** 单任务截止预算（毫秒）；resume 沿用，不接受重新取缺省。 */
+    timeoutMs?: number;
     /**
      * 逐任务进度：控制台据此展示“正在跑哪个任务、停在哪、从哪继续”。
      * 历史运行没有该字段时按 taskIds + report 回退投影。

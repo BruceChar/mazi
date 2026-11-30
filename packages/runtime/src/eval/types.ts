@@ -94,6 +94,10 @@ export interface EvalObservation {
     error?: string;
     /** 运行被协作式停止（可 resume）；区别于失败。 */
     aborted?: boolean;
+    /** 本次由评测 deadline 中止：底层已收到 abort，结果不可判成功。 */
+    timedOut?: boolean;
+    /** 宽限期内执行器仍未收尾：底层可能仍在运行，需按 rootGoalId 排查。 */
+    unsettled?: boolean;
 }
 
 export interface EvalExecutionContext {
@@ -103,6 +107,8 @@ export interface EvalExecutionContext {
     permissionCeiling?: PermissionLevel;
     /** 已停止任务的 rootGoalId：传了就 resume，不再新建会话。 */
     resumeGoalId?: string;
+    /** 评测截止触发的取消信号；执行器必须据此中止底层运行。 */
+    signal?: AbortSignal;
 }
 
 export type EvalTaskExecutor = (context: EvalExecutionContext) => Promise<EvalObservation>;
@@ -118,6 +124,8 @@ export interface EvalTaskResult {
     totalTokens: number;
     failureCategory?: FailureCategory;
     failureEvidence: string[];
+    /** 由评测 deadline 中止的任务；聚合报告据此计 timeoutCount。 */
+    timedOut?: boolean;
 }
 
 export interface EvalAggregate {
@@ -136,6 +144,7 @@ export interface EvalAggregate {
     memoryPrecision?: number;
     staleInjectionCount: number;
     crossProjectLeakCount: number;
+    timeoutCount: number;
     failureCounts: Partial<Record<FailureCategory, number>>;
 }
 

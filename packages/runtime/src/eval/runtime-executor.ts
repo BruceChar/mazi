@@ -34,6 +34,57 @@ export interface RuntimeEvalExecutorOptions {
     projectPrefix?: string;
     /** 会话创建即回调 rootGoalId：UI 据此订阅 SSE、停止/恢复。 */
     onSessionStarted?: (taskId: string, rootGoalId: string) => void;
+    /** abort 后等待 Goal 真正退出运行态的上限（毫秒）。 */
+    settleGraceMs?: number;
+}
+
+/** 评测在会话创建前就被取消：不建会话、不烧 token。 */
+function cancelledObservation(context: EvalExecutionContext): EvalObservation {
+    return {
+        ok: false,
+        acceptance: {
+            checkedAt: Date.now(),
+            passed: false,
+            evaluated: 0,
+            total: context.task.acceptance.length,
+            conditions: context.task.acceptance.map((condition) => ({
+                conditionId: condition.id,
+                status: 'unchecked',
+            })),
+        },
+        steps: 0,
+        toolCalls: [],
+        interventions: 0,
+        replans: 0,
+        latencyMs: 0,
+        inputTokens: 0,
+        outputTokens: 0,
+        costUsd: 0,
+        failureCategory: 'system',
+        failureEvidence: ['eval-cancelled-before-start'],
+        error: 'eval-cancelled-before-start',
+        aborted: true,
+    };
+}
+
+const STOP_POLL_MS = 25;
+
+/** 独立函数调用，避免 TS 对 optional chain 做过窄的类型收窄。 */
+function isAborted(signal: AbortSignal | undefined): boolean {
+    return signal?.aborted === true;
+}
+
+/** 协作式停止是 Step 边界生效的；abort 后最多等 graceMs 让 Goal 退出运行态。 */
+async function waitForStop(
+    runtime: EvalRuntimePort,
+    rootGoalId: string,
+    signal: AbortSignal,
+    graceMs: number,
+): Promise<void> {
+    const deadline = Date.now() + graceMs;
+    while (isAborted(signal) && runtime.isGoalRunning(rootGoalId) && Date.now() < deadline) {
+        await new Promise((resolve) => setTimeout(resolve, STOP_POLL_MS));
+    }
 }
 
 function permissionOf(context: EvalExecutionContext): RunOptions['permissionCeiling'] {
@@ -82,29 +133,46 @@ export function createRuntimeEvalExecutor(
 ): EvalTaskExecutor {
     return async (context) => {
         const startedAt = Date.now();
-        // 已停止任务带 rootGoalId 回来：从已落库 Step 续跑，而不是新建会话。
+        const signal = context.signal;
+        if (isAborted(signal)) return cancelledObservation(context);
+
         let rootGoalId = context.resumeGoalId;
-        let result: GoalRunResult;
-        if (rootGoalId !== undefined) {
-            result = await runtime.resumeGoalTree(rootGoalId, resumeOptionsOf(context));
-        } else {
-            const created = await runtime.createGoalSession(
-                context.task.input,
-                runOptionsOf(context, options),
+        const graceMs = options.settleGraceMs ?? 2000;
+        const stop = () => {
+            if (rootGoalId !== undefined) runtime.stopGoalTree(rootGoalId);
+        };
+        signal?.addEventListener('abort', stop, { once: true });
+        try {
+            let result: GoalRunResult;
+            if (rootGoalId !== undefined) {
+                result = await runtime.resumeGoalTree(rootGoalId, resumeOptionsOf(context));
+            } else {
+                const created = await runtime.createGoalSession(
+                    context.task.input,
+                    runOptionsOf(context, options),
+                );
+                rootGoalId = created.rootGoalId;
+                options.onSessionStarted?.(context.task.id, rootGoalId);
+                // 停止请求早于会话创建：拿到 rootGoalId 立刻中止，避免白跑。
+                if (isAborted(signal)) runtime.stopGoalTree(rootGoalId);
+                result = await runtime.executeGoalTree(rootGoalId);
+            }
+            if (isAborted(signal) && signal !== undefined) {
+                await waitForStop(runtime, rootGoalId, signal, graceMs);
+            }
+            const snapshot = await runtime.goalSnapshot(rootGoalId);
+            const aborted =
+                isAborted(signal) || result.tasks.some((outcome) => outcome.reason === 'aborted');
+            return observationOf(
+                context,
+                { rootGoalId, result, snapshot },
+                Date.now() - startedAt,
+                runtime,
+                aborted,
             );
-            rootGoalId = created.rootGoalId;
-            options.onSessionStarted?.(context.task.id, rootGoalId);
-            result = await runtime.executeGoalTree(rootGoalId);
+        } finally {
+            signal?.removeEventListener('abort', stop);
         }
-        const snapshot = await runtime.goalSnapshot(rootGoalId);
-        const aborted = result.tasks.some((outcome) => outcome.reason === 'aborted');
-        return observationOf(
-            context,
-            { rootGoalId, result, snapshot },
-            Date.now() - startedAt,
-            runtime,
-            aborted,
-        );
     };
 }
 
