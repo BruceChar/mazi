@@ -6,7 +6,7 @@
  */
 
 import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { dirname, isAbsolute, join, resolve } from 'node:path';
 
@@ -43,7 +43,13 @@ function normalizePattern(value: string, home: string): string {
 
 function normalizeRootPath(value: string, home: string): string {
     const expanded = expandHomePath(value.trim(), home);
-    return isAbsolute(expanded) ? resolve(expanded) : resolve(process.cwd(), expanded);
+    const absolute = isAbsolute(expanded) ? resolve(expanded) : resolve(process.cwd(), expanded);
+    try {
+        // 与目标路径的 realpath 对齐：macOS 的 /tmp、/var 都可能是符号链接。
+        return realpathSync(absolute);
+    } catch {
+        return absolute;
+    }
 }
 
 function isStringArray(value: unknown): value is string[] {
@@ -74,19 +80,20 @@ export function defaultGuardConfig(
     options: { workspaceRoot?: string; home?: string } = {},
 ): guard.GuardConfig {
     const home = options.home ?? homedir();
-    const roots: guard.GuardFsRoot[] = [{ path: resolve(home), access: 'read' }];
+    const homePath = normalizeRootPath(home, home);
+    const roots: guard.GuardFsRoot[] = [{ path: homePath, access: 'read' }];
     const workspaceRoot = options.workspaceRoot ?? process.cwd();
-    roots.push({ path: resolve(workspaceRoot), access: 'write' });
+    roots.push({ path: normalizeRootPath(workspaceRoot, home), access: 'write' });
     return {
         version: GUARD_CONFIG_VERSION,
         fs: {
             roots,
             deny: [
-                `${join(home, '.ssh')}/**`,
-                `${join(home, '.aws')}/**`,
-                `${join(home, '.gnupg')}/**`,
-                `${join(home, '.config/gcloud')}/**`,
-                join(home, '.mazi/secrets.json'),
+                `${join(homePath, '.ssh')}/**`,
+                `${join(homePath, '.aws')}/**`,
+                `${join(homePath, '.gnupg')}/**`,
+                `${join(homePath, '.config/gcloud')}/**`,
+                join(homePath, '.mazi/secrets.json'),
                 '**/.env',
                 '/etc/**',
                 '/System/**',
@@ -117,6 +124,7 @@ export function validateGuardConfig(
     options: { home?: string } = {},
 ): guard.GuardConfig {
     const home = options.home ?? homedir();
+    const homePath = normalizeRootPath(home, home);
     const root = requireRecord(raw, '顶层');
 
     if (root.version !== GUARD_CONFIG_VERSION) {
@@ -134,12 +142,11 @@ export function validateGuardConfig(
             throw new GuardConfigError('fs.roots[].path 必须是非空字符串');
         }
         roots.push({
-            path: normalizeRootPath(entry.path, home),
+            path: normalizeRootPath(entry.path, homePath),
             access: enumOf(entry.access, ['read', 'write'] as const, 'fs.roots[].access'),
         });
     }
     if (!isStringArray(fsSection.deny)) throw new GuardConfigError('fs.deny 必须是字符串数组');
-
     const network = requireRecord(root.network, 'network');
     if (!isStringArray(network.allow)) throw new GuardConfigError('network.allow 必须是字符串数组');
     if (!isStringArray(network.deny)) throw new GuardConfigError('network.deny 必须是字符串数组');
@@ -186,7 +193,7 @@ export function validateGuardConfig(
         version: GUARD_CONFIG_VERSION,
         fs: {
             roots,
-            deny: fsSection.deny.map((item) => normalizePattern(item, home)),
+            deny: fsSection.deny.map((item) => normalizePattern(item, homePath)),
         },
         network: {
             allow: network.allow.map((item) => item.trim()),
@@ -194,7 +201,7 @@ export function validateGuardConfig(
             default: networkDefault,
         },
         commands: {
-            deny: commands.deny.map((item) => normalizePattern(item, home)),
+            deny: commands.deny.map((item) => normalizePattern(item, homePath)),
             default: commandDefault,
         },
         judge: {

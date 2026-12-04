@@ -1,4 +1,4 @@
-import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -23,10 +23,10 @@ describe('guard config', () => {
         const config = defaultGuardConfig({ home, workspaceRoot: workspace });
 
         expect(config.fs.roots).toEqual([
-            { path: home, access: 'read' },
-            { path: workspace, access: 'write' },
+            { path: realpathSync(home), access: 'read' },
+            { path: realpathSync(workspace), access: 'write' },
         ]);
-        expect(config.fs.deny).toContain(`${join(home, '.ssh')}/**`);
+        expect(config.fs.deny).toContain(`${join(realpathSync(home), '.ssh')}/**`);
         expect(config.network.default).toBe('judge');
         expect(config.commands.default).toBe('judge');
     });
@@ -42,7 +42,10 @@ describe('guard config', () => {
             version: 1,
             _doc: expect.any(String),
         });
-        expect(loaded.config.fs.roots).toContainEqual({ path: workspace, access: 'write' });
+        expect(loaded.config.fs.roots).toContainEqual({
+            path: realpathSync(workspace),
+            access: 'write',
+        });
     });
 
     it('expands ~ in deny patterns and resolves relative roots', () => {
@@ -64,8 +67,8 @@ describe('guard config', () => {
         );
 
         const loaded = loadGuardConfig({ home, file });
-        expect(loaded.config.fs.roots[0]?.path).toBe(join(home, 'work'));
-        expect(loaded.config.fs.deny[0]).toBe(join(home, '.ssh') + '/**');
+        expect(loaded.config.fs.roots[0]?.path).toBe(join(realpathSync(home), 'work'));
+        expect(loaded.config.fs.deny[0]).toBe(`${join(realpathSync(home), '.ssh')}/**`);
     });
 
     it('rejects unknown version / bad access / empty roots', () => {
