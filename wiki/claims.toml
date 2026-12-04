@@ -372,13 +372,15 @@ retracted_reason = "v3 authz 引擎已删除，由单模式 guard 取代"
 
 [claims.authz-sandbox-egress-seams-unwired]
 text = "authz/sandbox.ts defines fail-closed seams requireSandbox/requireEgressProxy (SANDBOX_UNAVAILABLE / EGRESS_BLOCKED) but nothing in the runtime calls them: RuntimeToolGateway registers every tool with trust 'confined' and derives policy only from labels, ledger and taint. Sandbox and egress-proxy are therefore declared contracts rather than enforced execution paths, so a gated approval does not imply the operation actually runs inside a sandbox."
-status = "active"
+status = "retracted"
 evidence = [
   { file = "packages/core/src/authz/sandbox.ts", oid = "04ad7b57f5c325d75956115795b6db69c7b9cbed" },
   { file = "packages/runtime/src/tool-gateway/permission.ts", oid = "f871c7651120deb9fb9e9049c336567a06a75c4e" },
 ]
 established = 2026-11-09
 verified = 2026-11-23
+retracted_at = 2026-12-04
+retracted_reason = "v3 authz 引擎已删除，由单模式 guard 取代"
 
 [claims.webui-trace-run-failure-summary]
 text = "The Trace panel shows a current-run failure summary that combines goal.ended status and error, persisted failure-ledger rows, replan.rejected reasons, failed Task acceptance details and plan.revised warnings for automatically discarded unknown requiredTools; successful runs render no failure block."
