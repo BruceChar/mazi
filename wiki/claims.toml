@@ -52,21 +52,21 @@ retracted_reason = "direct route must not hide harness execution facts; pure dir
 text = "The Trace panel shows contracts for the current run only when narrow (all runs when maximized) with contract entries collapsed by default, and renders paired approval/authorization details for a clicked behavior row."
 status = "active"
 evidence = [
-  { file = "apps/webui/src/components/RightPanel.vue", oid = "9cae6f9fb10449f0f499b974440442bdabc6e5d3" },
+  { file = "apps/webui/src/components/RightPanel.vue", oid = "fcb5419805168d68d64a46590084ae416099b561" },
   { file = "apps/webui/src/scripts/audit.ts", oid = "0fdada53ecaed13e5f8c809d259d0f7698bf446b" },
   { file = "apps/webui/src/scripts/contract-view.ts", oid = "104e88ff234be9e5c0137c2cc6e4f20ae34ae40d" },
 ]
 established = 2026-11-07
-verified = 2026-11-25
+verified = 2026-12-04
 
 [claims.wiki-entry-syncs-workspace]
 text = "Opening a project wiki from the project menu switches the global workspace so the top bar shows that wiki project's path."
 status = "active"
 evidence = [
-  { file = "apps/webui/src/App.vue", oid = "8667d23ec00d36a584fe668cd0628be609d43710" },
+  { file = "apps/webui/src/App.vue", oid = "eca74c1111b6b4b52f4a2738815be64e6a089173" },
 ]
 established = 2026-11-07
-verified = 2026-11-24
+verified = 2026-12-04
 
 [claims.project-wiki-run-activity]
 text = "Each project SessionEnd enqueues a per-workspace background sync without blocking the foreground response; the deterministic session-end stage computes the incremental plan before recording activity, and a bounded semantic update is queued when evidence is stale or when the session trace shows high-value read-only exploration that should be captured for future sessions."
@@ -114,13 +114,13 @@ retracted_reason = "Goal and Task planning are serial phases; executing must not
 text = "Goal contracts support deterministic checks final-answer/no-failed-steps/file-exists/file-contains/git-has-commit/command-output-contains; triage can emit structured checks and the verifier evaluates them through an injected ConditionEnvironment."
 status = "active"
 evidence = [
-  { file = "packages/core/src/gts.ts", oid = "e0ef6df4ad0398b88e73e1863fa761ca2675f004" },
+  { file = "packages/core/src/gts.ts", oid = "98402e4bcb7f567a795e776e1adeb08348613168" },
   { file = "packages/runtime/src/gts/acceptance.ts", oid = "4385a64a9fcc40164c39a1e5773c5efe08b406e3" },
   { file = "packages/runtime/src/templates/prompts/goal-parser.prompt.ts", oid = "a5bc6353e8c789107bfd6c38b80b66989b15abda" },
   { file = "docs/core/AHF_CORE_GTS.md", oid = "9362ee66231705962598495a1191644924c525d6" },
 ]
 established = 2026-11-07
-verified = 2026-11-24
+verified = 2026-12-04
 
 [claims.runtime-tool-failure-signals]
 text = "shell.run runs under bash pipefail, downstream SIGPIPE (exit 141) is treated as success, and mutating CLI tools (sd) return an error when the target file did not change, so swallowed command failures surface as tool errors and can trigger replan."
@@ -178,22 +178,22 @@ text = "Project Context Lifecycle is a runtime-owned subsystem: it assembles tas
 status = "active"
 evidence = [
   { file = "docs/runtime/AHF_PROJECT_CONTEXT_LIFECYCLE.md", oid = "6d2cb27579401e5fa29d195c0fbfaa0fafd45196" },
-  { file = "packages/runtime/src/harness/context-manager.ts", oid = "bb2556f2f7c788eb23487ff11b9b3a33a3f3a8d9" },
+  { file = "packages/runtime/src/harness/context-manager.ts", oid = "bb07caaa122b0ca62f5dce94c38016af7c4651f8" },
 ]
 established = 2026-11-08
-verified = 2026-11-08
+verified = 2026-12-04
 
 [claims.project-wiki-maintenance-actions-runtime]
 text = "Project Wiki is maintained by runtime-native ProjectWikiService: init, claims, oid verification, incremental plans, activity recording, checkpoint and fact correction/forgetting no longer execute wiki.py. The API maintenance service orchestrates hidden Goal work, Harness injects active facts while excluding retracted/corrected facts, and the Wiki panel exposes trace and forgotten/corrected claim state."
 status = "active"
 evidence = [
   { file = "apps/api/src/wiki/maintenance.service.ts", oid = "57b8f6f0853a15777f3d8ef23fafc51382d12ada" },
-  { file = "packages/runtime/src/harness/runtime.ts", oid = "6d824a8bd7e5969b29fab4a4ccc6b55f93e303af" },
+  { file = "packages/runtime/src/harness/runtime.ts", oid = "0aabe1f4594222eee3f308c80ab2592eb1c4f281" },
   { file = "packages/runtime/src/wiki/project-wiki.ts", oid = "09e73f2c42844a9afde4d5d9393580b2b25ade99" },
   { file = "apps/webui/src/components/WikiPage.vue", oid = "9fecf46632055876a20bc3d4e015860f86043b95" },
 ]
 established = 2026-11-08
-verified = 2026-11-25
+verified = 2026-12-04
 
 [claims.project-wiki-run-activity-runtime]
 text = "Each project SessionEnd enqueues a per-workspace runtime sync without blocking the foreground response; ProjectWikiService computes the incremental plan before recording activity, and bounded semantic update runs when evidence drifts or high-value read-only exploration should become durable Project Wiki knowledge."
@@ -311,26 +311,26 @@ status = "active"
 evidence = [
   { file = "packages/runtime/src/strategy/goal-strategy.ts", oid = "21bf671c3db6fe562d411a55587f9ca7a331a5a6" },
   { file = "packages/runtime/src/gts/task-planner.ts", oid = "86a7a688aa1aff3b3e1628bff76866afc5d2c98b" },
-  { file = "packages/runtime/src/harness/runtime.ts", oid = "6d824a8bd7e5969b29fab4a4ccc6b55f93e303af" },
+  { file = "packages/runtime/src/harness/runtime.ts", oid = "0aabe1f4594222eee3f308c80ab2592eb1c4f281" },
   { file = "packages/runtime/test/goal-phase-events.test.ts", oid = "92aa438857ac2ea0ca8ae052e66f3a79636ce575" },
   { file = "docs/runtime/AHF_RUNTIME_TASK_PLANNING.md", oid = "43096c20232bcb39017aef96d9427cf3cf82a46d" },
 ]
 established = 2026-11-09
-verified = 2026-11-25
-claim_oid = "f36eaabb5cce7130"
+verified = 2026-12-04
+claim_oid = "ec99379177a94668"
 
 [claims.webui-trace-audit-anchor]
 text = "The right-side Trace panel preserves an explicit audit anchor for the selected scope: Step anchors include R/T/S coordinates plus rootGoalId, goalId, taskId, stepId, timestamps and step/task status; Task and run scopes retain their corresponding IDs and timing. Contract, acceptance, context, token, cost and tool facts therefore remain attributable to the exact audited Step even though the conversation surface omits that audit metadata."
 status = "active"
 evidence = [
   { file = "apps/webui/src/scripts/audit.ts", oid = "0fdada53ecaed13e5f8c809d259d0f7698bf446b" },
-  { file = "apps/webui/src/components/RightPanel.vue", oid = "9cae6f9fb10449f0f499b974440442bdabc6e5d3" },
+  { file = "apps/webui/src/components/RightPanel.vue", oid = "fcb5419805168d68d64a46590084ae416099b561" },
   { file = "apps/webui/test/audit.test.ts", oid = "f6e7e0603f404a84a48c598715e592f50cf8b5d1" },
   { file = "docs/webui.md", oid = "89f48993daca7a3e507aacc3f4f0cffa0ff68936" },
   { file = "docs/web/观测看板设计.md", oid = "41a3b944b04a1e0bec5d07470edb0211b0d32496" },
 ]
 established = 2026-11-09
-verified = 2026-11-25
+verified = 2026-12-04
 
 [claims.authz-ceiling-auto-boundary]
 text = "The human permission ceiling (text/read-only/draft/approved/autonomous) is an auto boundary, not a visibility filter: grantForPermissionLevel puts every standard capability into the grant and marks those at or below the selected level auto while the rest become gated, so an out-of-level tool stays visible and its invocation raises human approval instead of disappearing. Only ceiling text empties the tool surface, and forbidden is reserved for the hard floor. Reading the ceiling as a filter misjudges why a tool appears but refuses to run."
@@ -388,12 +388,12 @@ status = "active"
 evidence = [
   { file = "docs/web/观测看板设计.md", oid = "41a3b944b04a1e0bec5d07470edb0211b0d32496" },
   { file = "apps/webui/src/scripts/run-failure.ts", oid = "52df1e943e3f6cbb486d76f13d5db8b044c82a5f" },
-  { file = "apps/webui/src/components/RightPanel.vue", oid = "9cae6f9fb10449f0f499b974440442bdabc6e5d3" },
+  { file = "apps/webui/src/components/RightPanel.vue", oid = "fcb5419805168d68d64a46590084ae416099b561" },
   { file = "apps/webui/test/run-failure.test.ts", oid = "48900d42f5b468699ff31ab1d21e126bdb4f8974" },
 ]
 established = 2026-11-10
-verified = 2026-11-25
-claim_oid = "bcd89cecfd1008b7"
+verified = 2026-12-04
+claim_oid = "03ba5fc5e5ce47ab"
 
 [claims.monorepo-workspace-dependency-graph]
 text = "Workspace dependency graph is visible in the package manifests and matches the layered rule: @mazi/core and @mazi/libs declare no workspace dependencies, @mazi/provider depends only on core (plus pi-ai), @mazi/runtime on core+libs+provider, @mazi/api on core+libs+runtime, and @mazi/webui on @mazi/libs only — the UI never imports core or runtime, so「界面只消费 API 与共享类型」is enforced by the manifests rather than convention. @mazi/runtime also ships bin mazi-project-wiki plus builtin-skills/ and tasks/ in its published files, so Project Wiki assets travel with the runtime package."
