@@ -117,7 +117,7 @@ evidence = [
   { file = "packages/core/src/gts.ts", oid = "a6ab41b839014d2f10b342dfbf2571e68528db5e" },
   { file = "packages/runtime/src/gts/acceptance.ts", oid = "4385a64a9fcc40164c39a1e5773c5efe08b406e3" },
   { file = "packages/runtime/src/templates/prompts/goal-parser.prompt.ts", oid = "a5bc6353e8c789107bfd6c38b80b66989b15abda" },
-  { file = "docs/core/AHF_CORE_GTS.md", oid = "9362ee66231705962598495a1191644924c525d6" },
+  { file = "docs/core/AHF_CORE_GTS.md", oid = "df879f07afffd212364e867738bc46c588cedbce" },
 ]
 established = 2026-11-07
 verified = 2026-12-04
