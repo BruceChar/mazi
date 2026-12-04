@@ -198,6 +198,18 @@ export {
 export * from './gts/replan.js';
 export * from './gts/task-planner.js';
 export {
+    guardConfigDigest,
+    loadGuardConfig,
+    renderDefaultGuardConfig,
+    saveGuardConfig,
+} from './guard/config.js';
+export {
+    buildGuardRecordEvent,
+    digestOfContent,
+    extractGuardRecords,
+    settleGuardRecords,
+} from './guard/record.js';
+export {
     type ContextAssistantTurn,
     type ContextContribution,
     ContextManager,

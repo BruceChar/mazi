@@ -9,6 +9,7 @@ import {
     GuardConfigError,
     guardConfigDigest,
     loadGuardConfig,
+    saveGuardConfig,
     validateGuardConfig,
 } from '../src/guard/config.js';
 
@@ -97,5 +98,27 @@ describe('guard config', () => {
         const b = JSON.parse(JSON.stringify(a)) as typeof a;
         expect(guardConfigDigest(a)).toBe(guardConfigDigest(b));
         expect(guardConfigDigest(a)).toMatch(/^[0-9a-f]{64}$/);
+    });
+});
+
+describe('guard config write-back', () => {
+    it('writes a valid config and reloads it with the same digest', async () => {
+        const root = mkdtempSync(join(tmpdir(), 'mazi-guard-save-'));
+        const file = join(root, 'guard.json');
+        const config = defaultGuardConfig({ home: root, workspaceRoot: root });
+        config.network.allow = ['example.com'];
+        const saved = saveGuardConfig(config, { home: root, file });
+        expect(saved.digest).toMatch(/^[0-9a-f]{64}$/);
+        const loaded = loadGuardConfig({ home: root, file });
+        expect(loaded.config.network.allow).toEqual(['example.com']);
+        expect(loaded.digest).toBe(saved.digest);
+    });
+
+    it('rejects an invalid config without writing', async () => {
+        const root = mkdtempSync(join(tmpdir(), 'mazi-guard-save-'));
+        const file = join(root, 'guard.json');
+        expect(() => saveGuardConfig({ version: 1 }, { home: root, file })).toThrow(
+            /guard.json 非法/,
+        );
     });
 });

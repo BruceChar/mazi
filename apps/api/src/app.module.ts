@@ -18,6 +18,7 @@ import { ExperimentsService } from './experiments/experiments.service.js';
 import { FeaturesController } from './features/features.controller.js';
 import { GoalsController } from './goals/goals.controller.js';
 import { GoalsService } from './goals/goals.service.js';
+import { GuardController } from './guard/guard.controller.js';
 import { HealthController } from './health/health.controller.js';
 import { IterationsController } from './iterations/iterations.controller.js';
 import { IterationsService } from './iterations/iterations.service.js';
@@ -55,6 +56,7 @@ import { WorkspacesController } from './workspaces/workspaces.controller.js';
         RunsController,
         SessionsController,
         GoalsController,
+        GuardController,
         ConversationsController,
         EvalController,
         EventsController,

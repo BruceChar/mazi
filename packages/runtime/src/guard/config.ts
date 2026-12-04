@@ -222,6 +222,22 @@ export function renderDefaultGuardConfig(config: guard.GuardConfig): string {
     return `${JSON.stringify({ _doc: CONFIG_DOC, ...config }, null, 2)}\n`;
 }
 
+/**
+ * 写回配置：先校验（含 realpath 归一），再整文件替换。
+ * 只允许在既有边界上加严或调整；拒绝会抛出 GuardConfigError，由调用方转成 400。
+ */
+export function saveGuardConfig(
+    raw: unknown,
+    options: { home?: string; file?: string } = {},
+): LoadedGuardConfig {
+    const home = options.home ?? homedir();
+    const file = options.file ?? maziPaths(home).guardConfigFile;
+    const config = validateGuardConfig(raw, { home });
+    mkdirSync(dirname(file), { recursive: true });
+    writeFileSync(file, renderDefaultGuardConfig(config), 'utf8');
+    return { config, file, digest: guardConfigDigest(config), created: false };
+}
+
 export interface LoadGuardConfigOptions {
     home?: string;
     workspaceRoot?: string;
