@@ -4,7 +4,7 @@
  * Feature 是用户可编辑的**声明式运行配置开关**：开启后只做三件事——
  * 追加系统提示片段、调整 Skill 目录集合、**收窄**工具白名单。
  *
- * 不变量：Feature 不注册工具、不放宽权限、不改 permissionCeiling；
+ * 不变量：Feature 不注册工具、不放宽权限、不改 guard 配置；
  * 它只能收窄工具面（见 resolveFeatures.allowedTools 语义）。因此 Feature
  * 永远不会成为第二套权限面，也无法绕过 Goal ceiling + authz。
  */

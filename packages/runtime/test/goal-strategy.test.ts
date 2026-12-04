@@ -24,7 +24,6 @@ function goal(id: ULID): Goal {
                 touchesExternalApi: false,
             },
         },
-        permissionCeiling: 'read-only',
         budget: {},
         status: 'active',
         createdAt: 1,
@@ -280,24 +279,6 @@ describe('goal-strategy（C3d：Goal 顺序驱动，扁平模型）', () => {
         expect(result.tasks[0]?.task.dependsOn).toEqual([]);
         expect(result.tasks[1]?.task.dependsOn).toEqual([result.tasks[0]?.task.taskId]);
 
-        const rejected = await runGoalTree(
-            {
-                store: new MemoryGoalStore(),
-                requestRound: async () => okRound,
-                planProposal: [
-                    {
-                        key: 'escalate',
-                        goalId: a.goalId,
-                        title: '越权',
-                        permissionCeiling: 'autonomous',
-                        acceptanceConditionIds: [condition],
-                    },
-                ],
-            },
-            [a],
-        );
-        expect(rejected.ok).toBe(false);
-        expect(rejected.rejected?.join('\n')).toContain('权限超过 Goal 上限');
     });
 
     it('初始计划的全部 Task 在执行前落库，首个 Task 失败后剩余计划仍可读取', async () => {
@@ -374,7 +355,7 @@ describe('goal-strategy（C3d：Goal 顺序驱动，扁平模型）', () => {
                     },
                 ],
                 replan: {
-                    availableTools: [{ name: 'fs.read', minPermission: 'read-only' }],
+                    availableTools: [{ name: 'fs.read' }],
                     planner: async () => [
                         {
                             key: 'recover',

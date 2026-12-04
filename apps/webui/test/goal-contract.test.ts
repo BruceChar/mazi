@@ -3,13 +3,11 @@ import {
     createGoalContractDraft,
     LOOP_MODES,
     normalizeLoopMode,
-    PERMISSION_LEVELS,
     toGoalContractPayload,
 } from '../src/scripts/goal-contract.ts';
 
 describe('GoalContract defaults', () => {
-    it('exposes the supported permission ceilings and loop modes', () => {
-        expect(PERMISSION_LEVELS).toContain('read-only');
+    it('exposes the supported loop modes', () => {
         expect(LOOP_MODES.map((m) => m.value)).toEqual(['default', 'dynamic']);
     });
 
@@ -23,7 +21,7 @@ describe('GoalContract defaults', () => {
 
     it('creates a fresh draft with the documented defaults', () => {
         const draft = createGoalContractDraft();
-        expect(draft).toMatchObject({ permission: 'read-only', budgetUsd: 0.5, maxSteps: 8 });
+        expect(draft).toMatchObject({ budgetUsd: 0.5, maxSteps: 8 });
     });
 
     it('maps the draft onto the wire payload (empty userId becomes undefined)', () => {
@@ -32,7 +30,6 @@ describe('GoalContract defaults', () => {
             statement: 'hello',
             userId: '',
         });
-        expect(payload.permissionCeiling).toBe('read-only');
         expect(payload.maxCostUsd).toBe(0.5);
         expect(payload.userId).toBeUndefined();
     });

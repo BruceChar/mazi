@@ -168,7 +168,6 @@ export async function runGoalTreeDynamic(
                     !task.acceptance.conditions.some((condition) => goalConditions.has(condition))
                 ) {
                     task.acceptance.conditions = [...goalConditions];
-                    task.permissionCeiling ??= goal.permissionCeiling;
                     task.budget ??= goal.budget;
                     await deps.store.saveTask(task);
                 }

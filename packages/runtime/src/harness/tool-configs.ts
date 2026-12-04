@@ -69,7 +69,6 @@ export function projectWikiToolConfig(projectWiki: ProjectWikiService): ToolConf
             },
             required: ['action'],
         },
-        minPermission: 'draft',
         sideEffects: ['fs'],
         impl: async (args) => {
             try {
@@ -190,7 +189,6 @@ export function wikiToolConfigs(wiki: WikiService): ToolConfig[] {
                     },
                 },
             },
-            minPermission: 'read-only',
             sideEffects: [],
             impl: async (args) => {
                 const section = args.section;
@@ -225,7 +223,6 @@ export function wikiToolConfigs(wiki: WikiService): ToolConfig[] {
                     },
                 },
             },
-            minPermission: 'draft',
             sideEffects: ['fs'],
             impl: async (args) => {
                 const result = await wiki.updateForTool({

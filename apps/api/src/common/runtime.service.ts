@@ -1,7 +1,6 @@
 import 'reflect-metadata';
 import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
-import type { PermissionLevel } from '@mazi/core';
 import type {
     CatalogChange,
     MaziPaths,
@@ -48,7 +47,6 @@ import {
     type PricingPageAnalyst,
     parseDeepseekPricingPage,
     peakMultiplierOf,
-    resolveScopedPermission,
     resolveVendorPricingSource,
     type SecretsFile,
     SkillRegistry,
@@ -349,7 +347,6 @@ export class ApiRuntimeService implements OnApplicationShutdown {
         freeChatWorkspace?: string;
     } = { projects: [] };
     /** 作用域权限覆盖：`workspace:<path>` / `conversation:<id>`（settings.json 持久化）。 */
-    private permissions: Record<string, string> = {};
     /** 价格/模型定时校准（默认 5 分钟；MAZI_PRICE_SYNC_MS 可覆盖）。 */
     private priceSyncTimer?: ReturnType<typeof setInterval>;
     /** 各厂商（vendor）官方价目源：vendor → URL（设置可配置；抓取→解析→写 providers.json）。 */
@@ -378,7 +375,6 @@ export class ApiRuntimeService implements OnApplicationShutdown {
             this.secrets,
         );
         const settings = loadRuntimeSettings(this.paths.home);
-        this.permissions = settings.permissions ?? {};
         // 价目源按 vendor 生效（deepseek 默认内置地址；其余 vendor 由设置提供）。
         this.pricingSources = resolvePricingSources(settings, this.config.providers);
         // 随心聊默认工作区：workspaces.json 配置优先，缺省 $MAZI_HOME/workspace（避免落在进程 cwd 如 apps/api）。
@@ -977,8 +973,6 @@ export class ApiRuntimeService implements OnApplicationShutdown {
         providers: Array<{ id: string; models: Array<{ id: string; name?: string }> }>;
         hasProvidersFile: boolean;
         freeChatWorkspace: string;
-        permissionCeiling: PermissionLevel;
-        permissions: Record<string, string>;
         /** 各 vendor 生效的官方价目源。 */
         pricingSources: Record<string, string>;
         /** 各 vendor 最近同步状态（时间 / 错误 / 模型档数）。 */
@@ -994,8 +988,6 @@ export class ApiRuntimeService implements OnApplicationShutdown {
         return {
             ...configOverview(),
             freeChatWorkspace: this.freeChatWorkspaceValue,
-            permissionCeiling: this.config.goal?.permissionCeiling ?? 'read-only',
-            permissions: this.permissions,
             pricingSources: this.pricingSources,
             pricingSyncState: settings.pricing?.vendors ?? {},
             pricingSourceUrl: this.pricingSources.deepseek ?? '',
@@ -1248,39 +1240,6 @@ export class ApiRuntimeService implements OnApplicationShutdown {
             this.recordPricingState(vendor, { lastError: String(error) });
             return { updated: false, models: 0, error: String(error) };
         }
-    }
-
-    /** 解析某工作区/会话的生效权限：会话覆盖 → 工作区覆盖 → 系统默认。 */
-    resolvePermission(workspace?: string, conversationId?: string): PermissionLevel {
-        return resolveScopedPermission(this.permissions, {
-            ...(workspace !== undefined ? { workspace } : {}),
-            ...(conversationId !== undefined ? { conversationId } : {}),
-            fallback: this.config.goal?.permissionCeiling ?? 'read-only',
-        });
-    }
-
-    /** 写入某工作区/会话的独立权限覆盖；不影响其他工作区/会话。 */
-    setScopedPermission(
-        scope: 'workspace' | 'conversation',
-        key: string,
-        value: PermissionLevel,
-    ): void {
-        const mapKey = `${scope}:${key}`;
-        this.permissions = { ...this.permissions, [mapKey]: value };
-        saveRuntimeSettings({ permissions: { [mapKey]: value } }, this.paths.home);
-        this.logger.log(`setScopedPermission ${mapKey} → ${value}`);
-    }
-
-    /**
-     * 系统级权限 grant（Settings → General）。写入 settings.json 并重建运行时，
-     * 新会话即按新档位派生；已在跑的会话不受影响（钉版语义）。
-     */
-    async setPermissionCeiling(value: PermissionLevel): Promise<PermissionLevel> {
-        saveRuntimeSettings({ goal: { permissionCeiling: value } }, this.paths.home);
-        this.config = { ...this.config, goal: { ...this.config.goal, permissionCeiling: value } };
-        await this.restartRuntimes();
-        this.logger.log(`setPermissionCeiling → ${value}`);
-        return value;
     }
 
     /**

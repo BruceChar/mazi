@@ -199,9 +199,7 @@ function buildRecentHistorySection(
 export function buildTaskPlannerPrompt(input: TaskPlanningInput): string {
     const maxTasks = input.maxTasks ?? DEFAULT_MAX_PLAN_TASKS;
     const limits = effectiveGoalLimits(input.goal);
-    const tools = input.availableTools
-        .map((tool) => `${tool.name}(${tool.minPermission})`)
-        .join(', ');
+    const tools = input.availableTools.map((tool) => `${tool.name}`).join(', ');
     const historySection = buildRecentHistorySection(input.history ?? []);
     return [
         '你是 Task Planner。把用户目标拆成可独立执行、可验收的 Task DAG。',
@@ -225,7 +223,6 @@ export function buildTaskPlannerPrompt(input: TaskPlanningInput): string {
         '{"tasks":[{"key":"fix-build","title":"修复编译错误并通过构建","dependsOn":[],"requiredTools":["fs.read","fs.write","shell.run"]},{"key":"add-module","title":"新建并注册模块","dependsOn":["fix-build"],"requiredTools":["fs.write"]}]}',
         '',
         `目标：${input.goal.statement}`,
-        `当前权限：${input.goal.permissionCeiling}`,
         `可用工具：${tools || '（无）'}`,
         `Goal 轮次上限：${limits.maxSteps ?? DEFAULT_GOAL_MAX_STEPS}`,
         ...(limits.maxCostUsd !== undefined ? [`Goal 成本上限：$${limits.maxCostUsd}`] : []),

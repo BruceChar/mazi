@@ -1,15 +1,8 @@
 import 'reflect-metadata';
-import type { PermissionLevel } from '@mazi/core';
 import { Body, Controller, Get, Post, Query } from '@nestjs/common';
 import { ApiError } from '../common/api-error.js';
 import { recentLogs } from '../common/log.js';
 import { ApiRuntimeService } from '../common/runtime.service.js';
-
-const PERMISSION_CEILINGS: readonly PermissionLevel[] = [
-    'read-only',
-    'workspace-write',
-    'autonomous',
-];
 
 /** /api/health 与 /api/config：契约对齐旧 node:http 实现（docs v0.2 §10.4） */
 @Controller()
@@ -64,19 +57,6 @@ export class HealthController {
         return this.runtime.restart();
     }
 
-    /** POST /api/config/goal：写入系统级权限 grant（Settings → General）。 */
-    @Post('config/goal')
-    async setGoalConfig(
-        @Body() body: { permissionCeiling?: unknown },
-    ): Promise<Record<string, unknown>> {
-        const value = body?.permissionCeiling;
-        if (typeof value !== 'string' || !PERMISSION_CEILINGS.includes(value)) {
-            throw new ApiError(400, `permissionCeiling 非法：${String(value)}`);
-        }
-        await this.runtime.setPermissionCeiling(value);
-        return this.config();
-    }
-
     /** POST /api/config/pricing：按厂商（vendor）设置官方价目页地址（空 = 关闭该厂商抓取）。 */
     @Post('config/pricing')
     setPricingSource(
@@ -111,27 +91,6 @@ export class HealthController {
             providerId,
             typeof body?.apiKey === 'string' ? body.apiKey : '',
         );
-        return this.config();
-    }
-
-    /** POST /api/permissions：写入某工作区/会话的独立权限覆盖（互不影响）。 */
-    @Post('permissions')
-    setScopedPermission(
-        @Body() body: { scope?: unknown; key?: unknown; permissionCeiling?: unknown },
-    ): Record<string, unknown> {
-        const scope = body?.scope;
-        const key = body?.key;
-        const value = body?.permissionCeiling;
-        if (scope !== 'workspace' && scope !== 'conversation') {
-            throw new ApiError(400, `scope 非法：${String(scope)}`);
-        }
-        if (typeof key !== 'string' || key.length === 0) {
-            throw new ApiError(400, 'key 非法');
-        }
-        if (typeof value !== 'string' || !PERMISSION_CEILINGS.includes(value)) {
-            throw new ApiError(400, `permissionCeiling 非法：${String(value)}`);
-        }
-        this.runtime.setScopedPermission(scope, key, value);
         return this.config();
     }
 

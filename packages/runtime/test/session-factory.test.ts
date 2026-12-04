@@ -71,7 +71,6 @@ describe('SessionFactory', () => {
         const ids = await factory.create('把首页改成深色', {
             userId: 'u1',
             conversationId: 'c1',
-            permissionCeiling: 'workspace-write',
             maxSteps: 5,
             maxCostUsd: 1.5,
             promptFragment: '只改样式',
@@ -81,7 +80,6 @@ describe('SessionFactory', () => {
         });
         const goal = await goalStore.loadGoal(ids.rootGoalId);
         expect(goal?.statement).toBe('把首页改成深色');
-        expect(goal?.permissionCeiling).toBe('workspace-write');
         expect(goal?.contract.terminationPolicy).toEqual({ maxSteps: 5 });
         expect(goal?.contract.budget).toEqual({ maxCostUsd: 1.5 });
         expect(goal?.contract.successConditions.length).toBeGreaterThan(0);

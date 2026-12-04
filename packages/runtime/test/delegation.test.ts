@@ -23,7 +23,6 @@ function goal(): Goal {
                 touchesExternalApi: false,
             },
         },
-        permissionCeiling: 'workspace-write',
         budget: { maxCostUsd: 10 },
         status: 'active',
         createdAt: 1,
@@ -31,7 +30,7 @@ function goal(): Goal {
 }
 
 describe('multi-agent delegation', () => {
-    it('validates roles, ceilings and total child budgets', () => {
+    it('validates roles and total child budgets', () => {
         const roles = new AgentRoleRegistry();
         const parent = goal();
         expect(
@@ -43,20 +42,17 @@ describe('multi-agent delegation', () => {
                     {
                         statement: '研究',
                         roleId: 'researcher',
-                        ceiling: 'workspace-write',
                         budget: { maxCostUsd: 4 },
                     },
                     {
                         statement: '审查',
                         roleId: 'reviewer',
-                        ceiling: 'approved',
                         budget: { maxCostUsd: 7 },
                     },
                 ],
             }),
         ).toEqual(
             expect.arrayContaining([
-                expect.objectContaining({ code: 'ceiling-raise' }),
                 expect.objectContaining({ code: 'budget-overflow' }),
             ]),
         );

@@ -6,7 +6,7 @@
  * and acceptance references before the executor can touch external state.
  */
 
-import type { BudgetAllocation, Goal, PermissionLevel, Task, ULID } from '@mazi/core';
+import type { BudgetAllocation, Goal, Task, ULID } from '@mazi/core';
 import { ulid } from '@mazi/core';
 
 /** Default execution envelope for one Goal when the contract does not specify maxSteps. */
@@ -45,14 +45,12 @@ export interface PlannedTask {
     dependsOn?: readonly string[];
     /** Must reference successConditions owned by the same Goal. */
     acceptanceConditionIds?: readonly ULID[];
-    permissionCeiling?: PermissionLevel;
     budget?: BudgetAllocation;
     requiredTools?: readonly string[];
 }
 
 export interface PlanTool {
     name: string;
-    minPermission: PermissionLevel;
 }
 
 export interface PlanGraph {
@@ -77,15 +75,6 @@ export interface CompilePlanInput {
     id?: () => ULID;
     digest?: (tasks: readonly Task[]) => string;
 }
-
-const LEVEL_RANK: Record<PermissionLevel, number> = {
-    text: 0,
-    'read-only': 1,
-    'workspace-write': 2,
-    draft: 3,
-    approved: 4,
-    autonomous: 5,
-};
 
 function sumCost(tasks: readonly Task[]): number {
     return tasks.reduce((sum, task) => sum + (task.budget?.maxCostUsd ?? 0), 0);
@@ -134,10 +123,6 @@ export function validatePlanGraph(
             rejected.push(`Task ${task.taskId} 不属于计划中的 Goal`);
             continue;
         }
-        const ceiling = task.permissionCeiling ?? goal.permissionCeiling;
-        if (LEVEL_RANK[ceiling] > LEVEL_RANK[goal.permissionCeiling]) {
-            rejected.push(`Task ${task.taskId} 权限超过 Goal 上限`);
-        }
         for (const dependency of task.dependsOn ?? []) {
             if (!taskById.has(dependency)) {
                 rejected.push(`Task ${task.taskId} 依赖不存在的节点 ${dependency}`);
@@ -152,8 +137,6 @@ export function validatePlanGraph(
             const tool = availableTools?.find((item) => item.name === toolName);
             if (availableTools !== undefined && tool === undefined) {
                 rejected.push(`Task ${task.taskId} 需要未注册工具 ${toolName}`);
-            } else if (tool !== undefined && LEVEL_RANK[tool.minPermission] > LEVEL_RANK[ceiling]) {
-                rejected.push(`Task ${task.taskId} 所需工具 ${toolName} 超出权限上限`);
             }
         }
     }
@@ -228,7 +211,6 @@ function defaultDigest(tasks: readonly Task[]): string {
             title: task.title,
             dependsOn: task.dependsOn ?? [],
             acceptance: task.acceptance.conditions,
-            permissionCeiling: task.permissionCeiling,
             budget: task.budget ?? {},
             requiredTools: task.requiredTools ?? [],
         }))
@@ -287,7 +269,6 @@ export function compileTaskPlan(input: CompilePlanInput): {
             dependsOn: (proposal.dependsOn ?? [])
                 .map((key) => keyToTask.get(key))
                 .filter((value): value is ULID => value !== undefined),
-            permissionCeiling: proposal.permissionCeiling ?? goal?.permissionCeiling ?? 'read-only',
             budget: proposal.budget ?? {},
             requiredTools: [...(proposal.requiredTools ?? [])],
             planVersion: input.planVersion ?? 1,

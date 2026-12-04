@@ -29,7 +29,6 @@ function goal(): Goal {
                 touchesExternalApi: false,
             },
         },
-        permissionCeiling: 'workspace-write',
         budget: { maxCostUsd: 10 },
         status: 'active',
         createdAt: 1,

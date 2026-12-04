@@ -13,8 +13,7 @@ function tool(partial: Partial<ToolConfig> & Pick<ToolConfig, 'name'>): ToolConf
     return {
         description: partial.name,
         parameters: {},
-        minPermission: 'read-only',
-        sideEffects: [],
+sideEffects: [],
         ...partial,
     };
 }

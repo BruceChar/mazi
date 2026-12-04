@@ -51,7 +51,6 @@ export class SqliteDelegationStore implements DelegationStore {
                 child_goal_id TEXT NOT NULL UNIQUE,
                 role_id TEXT NOT NULL,
                 mode TEXT NOT NULL,
-                permission_ceiling TEXT NOT NULL,
                 budget_share TEXT NOT NULL,
                 caused_by TEXT NOT NULL,
                 created_at INTEGER NOT NULL
@@ -61,6 +60,21 @@ export class SqliteDelegationStore implements DelegationStore {
             CREATE INDEX IF NOT EXISTS idx_delegation_edges_parent
                 ON delegation_edges(parent_goal_id);
         `);
+        this.dropLegacyCeilingColumn();
+    }
+
+    /** 旧库由五档权限时代留下 permission_ceiling 列；升级时就地删除。 */
+    private dropLegacyCeilingColumn(): void {
+        const columns = this.db.prepare('PRAGMA table_info(delegation_edges)').all() as Array<{
+            name?: unknown;
+        }>;
+        const hasColumn = columns.some((column) => column.name === 'permission_ceiling');
+        if (!hasColumn) return;
+        try {
+            this.db.exec('ALTER TABLE delegation_edges DROP COLUMN permission_ceiling');
+        } catch {
+            // 旧版 SQLite 不支持 DROP COLUMN；该列已不参与读写，忽略即可。
+        }
     }
 
     async save(edge: DelegationEdge): Promise<void> {
@@ -68,8 +82,8 @@ export class SqliteDelegationStore implements DelegationStore {
             .prepare(
                 `INSERT OR REPLACE INTO delegation_edges
                  (edge_id, root_goal_id, parent_goal_id, child_goal_id, role_id, mode,
-                  permission_ceiling, budget_share, caused_by, created_at)
-                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+                  budget_share, caused_by, created_at)
+                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
             )
             .run(
                 edge.edgeId,
@@ -78,7 +92,6 @@ export class SqliteDelegationStore implements DelegationStore {
                 edge.childGoalId,
                 edge.roleId,
                 edge.mode,
-                edge.permissionCeiling,
                 JSON.stringify(edge.budgetShare),
                 edge.causedBy,
                 edge.createdAt,
@@ -110,9 +123,6 @@ export class SqliteDelegationStore implements DelegationStore {
             childGoalId: String(row.child_goal_id) as ULID,
             roleId: String(row.role_id),
             mode: row.mode === 'rule' ? 'rule' : 'model',
-            permissionCeiling: String(
-                row.permission_ceiling,
-            ) as DelegationEdge['permissionCeiling'],
             budgetShare: JSON.parse(String(row.budget_share)) as DelegationEdge['budgetShare'],
             causedBy: String(row.caused_by),
             createdAt: Number(row.created_at),

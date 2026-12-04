@@ -232,7 +232,6 @@ export function researchPlanToolConfig(): ToolConfig {
             },
             required: ['question', 'dimensions'],
         },
-        minPermission: 'read-only',
         sideEffects: [],
         impl: async (args): Promise<ToolCallResult> => {
             const plan = normalizeResearchPlan(args);

@@ -6,7 +6,6 @@ import { afterEach, describe, expect, it } from 'vitest';
 import {
     loadRuntimeConfig,
     loadRuntimeSettings,
-    resolveScopedPermission,
     resolveVendorPricingSource,
     saveRuntimeSettings,
 } from '../src/configs/index.js';
@@ -25,19 +24,11 @@ function tmp(): string {
 }
 
 describe('system settings (settings.json)', () => {
-    it('persists and reloads the system permission grant', () => {
-        const dir = tmp();
-        expect(loadRuntimeConfig(dir).goal).toBeUndefined();
-        saveRuntimeSettings({ goal: { permissionCeiling: 'workspace-write' } }, dir);
-        expect(loadRuntimeConfig(dir).goal?.permissionCeiling).toBe('workspace-write');
-    });
-
     it('merges fields without dropping existing settings', () => {
         const dir = tmp();
-        saveRuntimeSettings({ goal: { permissionCeiling: 'read-only', allowedTools: ['fs.read'] } }, dir);
-        saveRuntimeSettings({ goal: { permissionCeiling: 'autonomous' } }, dir);
+        saveRuntimeSettings({ goal: { allowedTools: ['fs.read'] } }, dir);
+        saveRuntimeSettings({ goal: {} }, dir);
         const config = loadRuntimeConfig(dir);
-        expect(config.goal?.permissionCeiling).toBe('autonomous');
         expect(config.goal?.allowedTools).toEqual(['fs.read']);
     });
 
@@ -60,18 +51,6 @@ describe('system settings (settings.json)', () => {
         expect(loadRuntimeSettings(dir).webSearch).toEqual({
             provider: 'exa',
             exa: { baseUrl: 'https://exa.example', searchType: 'neural' },
-        });
-    });
-
-    it('keeps workspace and conversation overrides independent', () => {
-        const dir = tmp();
-        saveRuntimeSettings({ permissions: { 'workspace:/p/a': 'read-only' } }, dir);
-        saveRuntimeSettings({ permissions: { 'conversation:c1': 'autonomous' } }, dir);
-        // Adding a conversation override must not drop the workspace one.
-        saveRuntimeSettings({ goal: { permissionCeiling: 'workspace-write' } }, dir);
-        expect(loadRuntimeSettings(dir).permissions).toEqual({
-            'workspace:/p/a': 'read-only',
-            'conversation:c1': 'autonomous',
         });
     });
 });
@@ -104,42 +83,6 @@ describe('per-vendor pricing sources', () => {
         expect(
             resolveVendorPricingSource({ pricing: { sourceUrl: 'https://legacy' } }, 'openai', 'def'),
         ).toBe('def');
-    });
-});
-
-describe('resolveScopedPermission', () => {
-    const permissions = {
-        'workspace:/p/a': 'read-only',
-        'workspace:/p/b': 'workspace-write',
-        'conversation:c1': 'autonomous',
-    };
-
-    it('prefers the conversation override over the workspace override', () => {
-        expect(
-            resolveScopedPermission(permissions, {
-                workspace: '/p/a',
-                conversationId: 'c1',
-                fallback: 'read-only',
-            }),
-        ).toBe('autonomous');
-    });
-
-    it('falls back from workspace to the system default independently', () => {
-        expect(
-            resolveScopedPermission(permissions, { workspace: '/p/b', fallback: 'read-only' }),
-        ).toBe('workspace-write');
-        expect(
-            resolveScopedPermission(permissions, { workspace: '/p/c', fallback: 'read-only' }),
-        ).toBe('read-only');
-    });
-
-    it('uses the free-chat key when there is no workspace', () => {
-        expect(
-            resolveScopedPermission(
-                { 'workspace:__free__': 'workspace-write' },
-                { fallback: 'read-only' },
-            ),
-        ).toBe('workspace-write');
     });
 });
 

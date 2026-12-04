@@ -13,7 +13,6 @@ export function defaultAgentRoles(overrides?: AgentPromptOverrides): AgentRole[]
             label: '默认 Agent',
             tools: ['fs.read', 'rg', 'fd'],
             systemPrompt: resolveAgentPrompt('default', overrides),
-            defaultCeiling: 'read-only',
             memoryPolicy: 'inherit',
         },
         {
@@ -21,7 +20,6 @@ export function defaultAgentRoles(overrides?: AgentPromptOverrides): AgentRole[]
             label: '编码 Agent',
             tools: ['fs.read', 'rg', 'sd', 'shell.run', 'git'],
             systemPrompt: resolveAgentPrompt('coding', overrides),
-            defaultCeiling: 'workspace-write',
             memoryPolicy: 'inherit',
         },
         {
@@ -29,7 +27,6 @@ export function defaultAgentRoles(overrides?: AgentPromptOverrides): AgentRole[]
             label: '规划 Agent',
             tools: ['fs.read', 'rg', 'fd'],
             systemPrompt: resolveAgentPrompt('planner', overrides),
-            defaultCeiling: 'read-only',
             memoryPolicy: 'inherit',
         },
         {
@@ -37,7 +34,6 @@ export function defaultAgentRoles(overrides?: AgentPromptOverrides): AgentRole[]
             label: '执行 Agent',
             tools: ['fs.read', 'rg', 'sd', 'shell.run', 'git'],
             systemPrompt: resolveAgentPrompt('executor', overrides),
-            defaultCeiling: 'workspace-write',
             memoryPolicy: 'inherit',
         },
         {
@@ -45,7 +41,6 @@ export function defaultAgentRoles(overrides?: AgentPromptOverrides): AgentRole[]
             label: '审查 Agent',
             tools: ['fs.read', 'rg', 'git'],
             systemPrompt: resolveAgentPrompt('reviewer', overrides),
-            defaultCeiling: 'read-only',
             memoryPolicy: 'inherit',
         },
         {
@@ -53,7 +48,6 @@ export function defaultAgentRoles(overrides?: AgentPromptOverrides): AgentRole[]
             label: '研究 Agent',
             tools: ['fs.read', 'rg', 'fd', 'xh'],
             systemPrompt: resolveAgentPrompt('researcher', overrides),
-            defaultCeiling: 'draft',
             memoryPolicy: 'inherit',
         },
     ];

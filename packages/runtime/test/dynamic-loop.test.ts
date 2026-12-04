@@ -22,7 +22,6 @@ function goal(id: ULID): Goal {
                 touchesExternalApi: false,
             },
         },
-        permissionCeiling: 'read-only',
         budget: {},
         status: 'active',
         createdAt: 1,

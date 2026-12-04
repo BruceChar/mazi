@@ -177,8 +177,6 @@ describe('SessionsService.conversationHistory（Conversation 共享上下文组�
         expect(captured[0]?.deferTriage).toBe(true);
         expect(captured[0]).not.toHaveProperty('allowedTools');
         expect(captured[0]).not.toHaveProperty('promptFragment');
-        // No client hint → the backend resolves the scoped effective permission.
-        expect(captured[0]?.permissionCeiling).toBe('workspace-write');
     });
 
     it('项目会话保留工具与契约 triage', async () => {

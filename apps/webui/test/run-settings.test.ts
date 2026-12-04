@@ -14,17 +14,13 @@ describe('run settings (global GoalContract defaults)', () => {
         expect(runSettings.loopMode).toBe('dynamic');
     });
 
-    it('carries the per-workspace permission override onto the run payload', () => {
+    it('carries run defaults onto the GoalContract payload', () => {
         saveRunSettings({ budgetUsd: 1.5, maxSteps: 20, loopMode: 'default' });
-        expect(goalFromRunSettings('hello', 'workspace-write')).toMatchObject({
+        expect(goalFromRunSettings('hello')).toMatchObject({
             statement: 'hello',
-            permissionCeiling: 'workspace-write',
             maxCostUsd: 1.5,
             maxSteps: 20,
             loopMode: 'default',
         });
-        // Without an override the GoalContract default applies (the backend then
-        // falls back to the system grant if the field is absent).
-        expect(goalFromRunSettings('hi').permissionCeiling).toBe('read-only');
     });
 });

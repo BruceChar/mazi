@@ -23,7 +23,6 @@ function goal(status: Goal['status'] = 'active'): Goal {
                 touchesExternalApi: false,
             },
         },
-        permissionCeiling: 'read-only',
         budget: {},
         status,
         createdAt: 1,

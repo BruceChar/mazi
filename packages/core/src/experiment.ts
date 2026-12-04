@@ -6,8 +6,6 @@
  * 本文件是纯契约 + 纯函数，无 IO、无时间副作用。
  */
 
-import type { PermissionLevel } from './permissions.js';
-
 /** 自变量类型（闭集）。 */
 export type ExperimentVariableKind =
     | 'feature'
@@ -71,7 +69,6 @@ export interface ExperimentBaseline {
     loopMode?: ExperimentLoopMode;
     skillIds?: readonly string[];
     features?: Record<string, boolean>;
-    permissionCeiling?: PermissionLevel;
     reasoningLevel?: string;
 }
 
@@ -86,7 +83,6 @@ export interface ExperimentArmSpec {
     features?: Record<string, boolean>;
     /** 该臂的执行 loop（缺省沿用 baseline）。 */
     loopMode?: ExperimentLoopMode;
-    permissionCeiling?: PermissionLevel;
     reasoningLevel?: string;
 }
 

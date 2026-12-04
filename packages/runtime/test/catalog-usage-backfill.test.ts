@@ -28,7 +28,7 @@ function configIn(dir: string): RuntimeConfig {
         tools: [],
         dbPath: join(dir, 'mazi.db'),
         eventDir: dir,
-        goal: { allowedTools: [], permissionCeiling: 'read-only' },
+        goal: { allowedTools: [] },
         contextWindow: 64000,
     };
 }
@@ -74,7 +74,6 @@ describe('花费账本历史回填', () => {
                     touchesExternalApi: false,
                 },
             },
-            permissionCeiling: 'read-only',
             budget: {},
             status: 'active',
             createdAt: 1,

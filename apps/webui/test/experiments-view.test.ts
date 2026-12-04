@@ -152,8 +152,6 @@ function form(partial: Partial<import('../src/scripts/experiments.ts').Experimen
         skillsB: [],
         reasoningA: '',
         reasoningB: '',
-        permissionA: '',
-        permissionB: '',
         loopA: 'default',
         loopB: 'dynamic',
         contextExperimentId: '',
@@ -234,25 +232,15 @@ describe('buildExperimentSpec（表单 → 实验定义）', () => {
         expect(
             buildExperimentSpec(form({ kind: 'reasoning', reasoningA: 'low' })).error,
         ).toBe('请选择两臂推理强度');
-        expect(
-            buildExperimentSpec(form({ kind: 'permission', permissionA: 'read-only' })).error,
-        ).toBe('请选择两臂权限档位');
     });
 
-    it('reasoning / permission 自变量写入对应臂字段', () => {
+    it('reasoning 自变量写入对应臂字段', () => {
         const reasoning = buildExperimentSpec(
             form({ kind: 'reasoning', reasoningA: 'low', reasoningB: 'high' }),
         );
         expect(reasoning.spec?.arms).toEqual([
             { label: 'A', reasoningLevel: 'low' },
             { label: 'B', reasoningLevel: 'high' },
-        ]);
-        const permission = buildExperimentSpec(
-            form({ kind: 'permission', permissionA: 'read-only', permissionB: 'draft' }),
-        );
-        expect(permission.spec?.arms).toEqual([
-            { label: 'A', permissionCeiling: 'read-only' },
-            { label: 'B', permissionCeiling: 'draft' },
         ]);
     });
 });

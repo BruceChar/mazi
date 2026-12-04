@@ -168,7 +168,6 @@ export async function runGoalTree(deps: GoalRunDeps, goals: Goal[]): Promise<Goa
                 ) {
                     // Legacy rows predate Task-level acceptance and may contain placeholders.
                     task.acceptance.conditions = [...goalConditions];
-                    task.permissionCeiling ??= goal.permissionCeiling;
                     task.budget ??= goal.budget;
                     await deps.store.saveTask(task);
                 }

@@ -14,7 +14,7 @@ function configIn(dir: string): RuntimeConfig {
         tools: [],
         dbPath: ':memory:',
         eventDir: dir,
-        goal: { allowedTools: [], permissionCeiling: 'read-only' },
+        goal: { allowedTools: [] },
         contextWindow: 64000,
     };
 }

@@ -29,7 +29,7 @@ function configIn(dir: string): RuntimeConfig {
         tools: [],
         dbPath: ':memory:',
         eventDir: dir,
-        goal: { permissionCeiling: 'read-only' },
+        goal: {},
         contextWindow: 64000,
     };
 }
@@ -183,7 +183,7 @@ function specOf(workspace?: string): ExperimentSpec {
     return {
         title: 'Feature 增益',
         input: '介绍一下 mazi',
-        baseline: { permissionCeiling: 'read-only' },
+        baseline: {},
         variables: [{ kind: 'feature', label: 'concise', baseline: false, treatment: true }],
         arms: [
             { label: 'A', features: { concise: false } },

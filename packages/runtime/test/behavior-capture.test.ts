@@ -133,7 +133,7 @@ describe('用户行为指令记录（UB-C）', () => {
             tools: [],
             dbPath: ':memory:',
             eventDir: dir,
-            goal: { allowedTools: [], permissionCeiling: 'read-only' },
+            goal: { allowedTools: [] },
             contextWindow: 64000,
         };
         const runtime = new HarnessRuntime(config);

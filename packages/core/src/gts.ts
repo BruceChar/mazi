@@ -5,7 +5,6 @@
  *
  */
 
-import type { PermissionLevel } from './permissions.js';
 import type { ToolCall } from './provider.js';
 import type { ULID } from './ulid.js';
 
@@ -198,7 +197,6 @@ export interface Goal {
     statement: string;
     sourceSpan?: { start: number; end: number } | { jsonPointer: string };
     contract: GoalContract;
-    permissionCeiling: PermissionLevel;
     budget: BudgetAllocation;
     status: GoalStatus;
     createdAt: number;
@@ -250,8 +248,6 @@ export interface Task {
     parentPlanNodeId?: string;
     /** Task-level DAG dependencies. Execution order is a topological order. */
     dependsOn?: ULID[];
-    /** Permission ceiling inherited from the plan node; must not exceed the Goal ceiling. */
-    permissionCeiling?: PermissionLevel;
     /** Task-level budget; siblings must not exceed the parent allocation. */
     budget?: BudgetAllocation;
     /** Tool names required by this node. The runtime validates them before execution. */

@@ -19,7 +19,6 @@ import {
     armStreamText,
     initialArmLive,
 } from '../scripts/arm-live.ts';
-import { PERMISSION_LEVELS } from '../scripts/goal-contract.ts';
 import {
     armConfigSummary,
     armFeatureLabels,
@@ -94,8 +93,6 @@ const form = reactive({
     skillsB: [],
     reasoningA: 'low',
     reasoningB: 'high',
-    permissionA: 'read-only',
-    permissionB: 'draft',
     loopA: 'default',
     loopB: 'dynamic',
     /** 关联实验（历史上下文）：空 = 干净实验。 */
@@ -592,18 +589,6 @@ function isLive(label) {
                         </label>
                     </div>
 
-                    <div v-else class="grid two">
-                        <label>基线 A 权限档位
-                            <select v-model="form.permissionA">
-                                <option v-for="level in PERMISSION_LEVELS" :key="level" :value="level">{{ level }}</option>
-                            </select>
-                        </label>
-                        <label>处理 B 权限档位
-                            <select v-model="form.permissionB">
-                                <option v-for="level in PERMISSION_LEVELS" :key="level" :value="level">{{ level }}</option>
-                            </select>
-                        </label>
-                    </div>
                     <div class="create-actions">
                         <label
                             class="context-line"

@@ -1,4 +1,4 @@
-import type { PermissionLevel, SideEffectScope } from '@mazi/core';
+import type { SideEffectScope } from '@mazi/core';
 import type { AgentPromptOverrides } from './prompts/agent-prompts.js';
 import type { PricingSchedule } from './provider/index.js';
 import type { WikiRuntimeOptions } from './wiki/index.js';
@@ -50,7 +50,6 @@ export interface ToolConfig {
     name: string;
     description: string;
     parameters: unknown;
-    minPermission: PermissionLevel;
     irreversible?: boolean;
     sideEffects: SideEffectScope[];
     /** 缺省实现：仅内置 fs.read（只读 utf8）；其余缺实现 → 调用返回 ok:false */
@@ -181,7 +180,6 @@ export interface RuntimeConfig {
     dbPath?: string;
     /** Goal 级选项（Goal 坐标系） */
     goal?: {
-        permissionCeiling?: PermissionLevel;
         /** Task 允许的工具白名单（缺省 = 放行全部已配置工具；空数组 = 纯对话） */
         allowedTools?: string[];
     };

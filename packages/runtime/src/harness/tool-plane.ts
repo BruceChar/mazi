@@ -1,5 +1,5 @@
 import { dirname } from 'node:path';
-import type { Goal, guard, PermissionLevel, ToolSchema } from '@mazi/core';
+import type { Goal, guard, ToolSchema } from '@mazi/core';
 import type { AgentRoleRegistry } from '../agent/roles.js';
 import type { SkillProvider } from '../capabilities/runtime.js';
 import type { RuntimeConfig, ToolCallResult, ToolConfig } from '../config.js';
@@ -69,7 +69,6 @@ export interface ToolPlaneDeps {
 export interface ToolPlaneInput {
     rootGoalId: string;
     goalId: string;
-    level: PermissionLevel;
     sessionId?: string;
     allowedToolsOverride?: readonly string[];
     projectId?: string;
@@ -208,7 +207,7 @@ export class ToolPlane {
             allowedTools: names,
             planTools: merged
                 .filter((tool) => names.includes(tool.name))
-                .map((tool) => ({ name: tool.name, minPermission: tool.minPermission })),
+                .map((tool) => ({ name: tool.name })),
             toolsetVersion: toolSnapshot.version,
             toolsetDigest: toolSnapshot.digest,
         };
@@ -250,7 +249,6 @@ export class ToolPlane {
                 },
                 required: ['delegations'],
             },
-            minPermission: 'read-only',
             sideEffects: [],
             impl: async (args) =>
                 this.deps.delegate({

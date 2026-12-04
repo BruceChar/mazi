@@ -70,7 +70,7 @@ describe('HarnessRuntime × Task Planner', () => {
             tools: [],
             dbPath: ':memory:',
             eventDir: dir,
-            goal: { permissionCeiling: 'read-only' },
+            goal: {},
             contextWindow: 64000,
             wiki: { enabled: false },
         };
@@ -126,7 +126,7 @@ describe('HarnessRuntime × Task Planner', () => {
             tools: [],
             dbPath: ':memory:',
             eventDir: dir,
-            goal: { permissionCeiling: 'read-only' },
+            goal: {},
             contextWindow: 64000,
             wiki: { enabled: false },
         };

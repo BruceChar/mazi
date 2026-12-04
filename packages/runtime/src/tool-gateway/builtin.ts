@@ -23,7 +23,6 @@ export const BUILTIN_TOOL_PRESET: ToolConfig[] = [
             },
             required: ['path'],
         },
-        minPermission: 'read-only',
         sideEffects: [],
     },
     {
@@ -42,7 +41,6 @@ export const BUILTIN_TOOL_PRESET: ToolConfig[] = [
             },
             required: ['pattern'],
         },
-        minPermission: 'read-only',
         sideEffects: [],
         command: {
             bin: 'rg',
@@ -76,7 +74,6 @@ export const BUILTIN_TOOL_PRESET: ToolConfig[] = [
                 },
             },
         },
-        minPermission: 'read-only',
         sideEffects: [],
         command: {
             bin: 'fd',
@@ -97,7 +94,6 @@ export const BUILTIN_TOOL_PRESET: ToolConfig[] = [
             },
             required: ['path'],
         },
-        minPermission: 'read-only',
         sideEffects: [],
         command: {
             bin: 'bat',
@@ -119,7 +115,6 @@ export const BUILTIN_TOOL_PRESET: ToolConfig[] = [
                 },
             },
         },
-        minPermission: 'read-only',
         sideEffects: [],
         command: {
             bin: 'eza',
@@ -142,7 +137,6 @@ export const BUILTIN_TOOL_PRESET: ToolConfig[] = [
                 },
             },
         },
-        minPermission: 'read-only',
         sideEffects: [],
         command: { bin: 'dua', args: ['{path?}'], installPackage: 'dua-cli' },
     },
@@ -158,7 +152,6 @@ export const BUILTIN_TOOL_PRESET: ToolConfig[] = [
             },
             required: ['a', 'b'],
         },
-        minPermission: 'read-only',
         sideEffects: [],
         command: {
             bin: 'difft',
@@ -181,7 +174,6 @@ export const BUILTIN_TOOL_PRESET: ToolConfig[] = [
             },
             required: ['url'],
         },
-        minPermission: 'draft',
         sideEffects: ['net'],
         command: {
             bin: 'xh',
@@ -207,7 +199,6 @@ export const BUILTIN_TOOL_PRESET: ToolConfig[] = [
             },
             required: ['pattern', 'replacement', 'path'],
         },
-        minPermission: 'draft',
         irreversible: true,
         sideEffects: ['fs'],
         command: {
@@ -234,7 +225,6 @@ export const BUILTIN_TOOL_PRESET: ToolConfig[] = [
             },
             required: ['pattern'],
         },
-        minPermission: 'read-only',
         sideEffects: [],
         command: {
             bin: 'sg',
@@ -254,7 +244,6 @@ export const BUILTIN_TOOL_PRESET: ToolConfig[] = [
             },
             required: ['path'],
         },
-        minPermission: 'read-only',
         sideEffects: [],
         command: { bin: 'cat', args: ['{path}'] },
     },
@@ -272,7 +261,6 @@ export const BUILTIN_TOOL_PRESET: ToolConfig[] = [
                 },
             },
         },
-        minPermission: 'read-only',
         sideEffects: [],
         command: { bin: 'ls', args: ['-1', '{path?}'] },
     },
@@ -291,7 +279,6 @@ export const BUILTIN_TOOL_PRESET: ToolConfig[] = [
                 },
             },
         },
-        minPermission: 'read-only',
         sideEffects: [],
         command: { bin: 'git', args: ['{args?}'] },
     },
@@ -314,7 +301,6 @@ export const BUILTIN_TOOL_PRESET: ToolConfig[] = [
             },
             required: ['command'],
         },
-        minPermission: 'draft',
         irreversible: true,
         sideEffects: ['fs', 'net'],
     },

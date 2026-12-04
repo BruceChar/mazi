@@ -27,7 +27,7 @@ function configIn(dir: string): RuntimeConfig {
         tools: [],
         dbPath: join(dir, 'mazi.db'),
         eventDir: dir,
-        goal: { allowedTools: [], permissionCeiling: 'read-only' },
+        goal: { allowedTools: [] },
         contextWindow: 64000,
     };
 }

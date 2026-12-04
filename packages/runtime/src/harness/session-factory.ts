@@ -133,8 +133,6 @@ export class SessionFactory {
                 trace: (opts.flagTrace ?? []).map((step) => ({ ...step })),
             });
         }
-        const ceiling =
-            opts.permissionCeiling ?? this.d.config.goal?.permissionCeiling ?? 'read-only';
         // 运行设置 → 契约：预算与终止策略在冻结时刻落进 GoalContract，执行期由
         // runGoalTree/executeTask 读取（UI 的「预算 / 最大步数」不再是空控件）。
         const budgetAllocation =
@@ -159,7 +157,6 @@ export class SessionFactory {
                     touchesExternalApi: false,
                 },
             },
-            permissionCeiling: ceiling,
             budget: budgetAllocation,
             status: 'active',
             createdAt: Date.now(),

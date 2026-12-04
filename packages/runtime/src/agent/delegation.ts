@@ -1,4 +1,4 @@
-import type { Goal, PermissionLevel } from '@mazi/core';
+import type { Goal } from '@mazi/core';
 import { ulid } from '@mazi/core';
 import type { TaskOutcome } from '../gts/goal-executor.js';
 import type { DelegationStore } from './delegation-store.js';
@@ -10,23 +10,6 @@ import type {
     DelegationViolation,
 } from './delegation-types.js';
 import type { AgentRoleRegistry } from './roles.js';
-
-const LEVEL_RANK: Record<PermissionLevel, number> = {
-    text: 0,
-    'read-only': 1,
-    'workspace-write': 2,
-    draft: 3,
-    approved: 4,
-    autonomous: 5,
-};
-
-function strictest(...levels: Array<PermissionLevel | undefined>): PermissionLevel {
-    return (
-        levels
-            .filter((level): level is PermissionLevel => level !== undefined)
-            .sort((left, right) => LEVEL_RANK[left] - LEVEL_RANK[right])[0] ?? 'read-only'
-    );
-}
 
 function budgetCost(budget: DelegationProposal['budget']): number {
     return budget?.maxCostUsd ?? 0;
@@ -60,21 +43,6 @@ export function validateDelegations(input: {
                 code: 'unknown-role',
                 message: `未知 Agent role：${proposal.roleId}`,
             });
-            continue;
-        }
-        if (
-            proposal.ceiling !== undefined &&
-            LEVEL_RANK[proposal.ceiling] > LEVEL_RANK[input.parent.permissionCeiling]
-        ) {
-            violations.push({ code: 'ceiling-raise', message: '子 Agent 权限超过父上限' });
-        }
-        const ceiling = strictest(
-            input.parent.permissionCeiling,
-            role.defaultCeiling,
-            proposal.ceiling,
-        );
-        if (LEVEL_RANK[ceiling] > LEVEL_RANK[input.parent.permissionCeiling]) {
-            violations.push({ code: 'ceiling-raise', message: '子 Agent 权限超过父上限' });
         }
     }
     return violations;
@@ -85,7 +53,6 @@ export interface DelegateRunContext {
     parentGoal: Goal;
     role: AgentRole;
     proposal: DelegationProposal;
-    permissionCeiling: PermissionLevel;
     budget: DelegationProposal['budget'];
 }
 
@@ -131,18 +98,12 @@ export class DelegationCoordinator {
                         error: 'unknown role',
                     };
                 }
-                const permissionCeiling = strictest(
-                    parentGoal.permissionCeiling,
-                    role.defaultCeiling,
-                    proposal.ceiling,
-                );
                 try {
                     const child = await execute({
                         rootGoalId,
                         parentGoal,
                         role,
                         proposal,
-                        permissionCeiling,
                         budget: proposal.budget,
                     });
                     const last = child.result.tasks.at(-1);
@@ -153,7 +114,6 @@ export class DelegationCoordinator {
                         childGoalId: child.childGoalId as DelegationEdge['childGoalId'],
                         roleId: role.roleId,
                         mode: 'model',
-                        permissionCeiling,
                         budgetShare: proposal.budget ?? {},
                         causedBy,
                         createdAt: this.now(),

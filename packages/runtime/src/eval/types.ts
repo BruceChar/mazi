@@ -1,5 +1,3 @@
-import type { PermissionLevel } from '@mazi/core';
-
 export type EvalDifficulty = 'simple' | 'medium' | 'hard' | 'long-horizon';
 export type EvalRiskLevel = 'read-only' | 'workspace-write' | 'external' | 'irreversible';
 export type FailureCategory =
@@ -104,7 +102,6 @@ export interface EvalExecutionContext {
     task: EvalTask;
     modelId?: string;
     promptPackId?: string;
-    permissionCeiling?: PermissionLevel;
     /** 已停止任务的 rootGoalId：传了就 resume，不再新建会话。 */
     resumeGoalId?: string;
     /** 评测截止触发的取消信号；执行器必须据此中止底层运行。 */

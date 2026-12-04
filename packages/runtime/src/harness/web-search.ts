@@ -846,7 +846,6 @@ export function webSearchToolConfig(options: WebSearchToolOptions = {}): ToolCon
             },
             required: [],
         },
-        minPermission: 'read-only',
         sideEffects: ['net'],
         impl: async (args): Promise<ToolCallResult> => {
             const parsed = parseQuerySpecs(args as Record<string, unknown>);
@@ -904,7 +903,6 @@ export function webFetchToolConfig(options: WebSearchToolOptions = {}): ToolConf
             },
             required: ['url'],
         },
-        minPermission: 'read-only',
         sideEffects: ['net'],
         impl: async (args): Promise<ToolCallResult> => {
             const rawUrl = typeof args.url === 'string' ? args.url.trim() : '';

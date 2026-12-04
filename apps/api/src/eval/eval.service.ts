@@ -1,7 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
-import type { PermissionLevel } from '@mazi/core';
 import type { GoalRunResult, HarnessRuntime } from '@mazi/runtime';
 import {
     buildEvalReport,
@@ -26,13 +25,6 @@ import {
 import { Injectable, type OnApplicationShutdown, type OnModuleInit } from '@nestjs/common';
 import { ApiError } from '../common/api-error.js';
 import { ApiRuntimeService } from '../common/runtime.service.js';
-
-const PERMISSION_CEILINGS = new Set<PermissionLevel>([
-    'read-only',
-    'workspace-write',
-    'draft',
-    'approved',
-]);
 
 /** 单任务截止预算：低于 1s 会误伤冷启动，高于 1h 等于没有保护。 */
 const MIN_EVAL_TIMEOUT_MS = 1_000;
@@ -219,10 +211,6 @@ export class EvalService implements OnApplicationShutdown, OnModuleInit {
         const promptPackId = typeof body.promptPackId === 'string' ? body.promptPackId.trim() : '';
         const requestedWorkspace = typeof body.workspace === 'string' ? body.workspace.trim() : '';
         const workspace = requestedWorkspace || this.defaultSuiteWorkspace() || '';
-        const rawCeiling = typeof body.permissionCeiling === 'string' ? body.permissionCeiling : '';
-        if (rawCeiling && !PERMISSION_CEILINGS.has(rawCeiling as PermissionLevel)) {
-            throw new ApiError(400, 'permissionCeiling 非法');
-        }
         const timeoutMs = timeoutOf(body.timeoutMs);
         if (this.active.size > 0) {
             throw new ApiError(409, '已有评测在运行，请先停止或等待完成');
@@ -242,7 +230,6 @@ export class EvalService implements OnApplicationShutdown, OnModuleInit {
             ...(modelId ? { modelId } : {}),
             ...(promptPackId ? { promptPackId } : {}),
             ...(workspace ? { workspace } : {}),
-            ...(rawCeiling ? { permissionCeiling: rawCeiling as PermissionLevel } : {}),
             timeoutMs,
             progress: selected.map((task) => ({
                 taskId: task.id,
@@ -387,9 +374,6 @@ export class EvalService implements OnApplicationShutdown, OnModuleInit {
                 await this.saveRun(active);
 
                 const executor = createRuntimeEvalExecutor(harness, {
-                    ...(active.record.permissionCeiling !== undefined
-                        ? { permissionCeiling: active.record.permissionCeiling }
-                        : {}),
                     onSessionStarted: (taskId, rootGoalId) => {
                         const current = this.itemOf(active, taskId);
                         if (current !== undefined) current.rootGoalId = rootGoalId;

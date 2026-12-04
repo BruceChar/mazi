@@ -26,7 +26,6 @@ function goal(): Goal {
                 touchesExternalApi: false,
             },
         },
-        permissionCeiling: 'read-only',
         budget: {},
         status: 'active',
         createdAt: 1,

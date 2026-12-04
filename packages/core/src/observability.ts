@@ -1,5 +1,4 @@
 import type { StepKind } from './gts.js';
-import type { ApprovalScope, PermissionLevel } from './permissions.js';
 
 /** Task-level tag (open string; expressed on the gts task model) */
 type TaskTag = string & {};
@@ -166,14 +165,13 @@ export interface HarnessEvent extends TraceIdentifiers {
         'gen_ai.usage.output_tokens'?: number;
         'gen_ai.usage.cache_read.input_tokens'?: number;
         'harness.step_kind'?: StepKind;
-        'harness.permission_level'?: PermissionLevel;
         /** 事件严重级（EventFilter.minLevel 的判定来源） */
         'harness.level'?: 'debug' | 'info' | 'warn' | 'error';
         'harness.task_tags'?: TaskTag[];
         'harness.gateway_stage'?: string;
         'harness.gateway_effect_class'?: string;
         'harness.gateway_danger_rule'?: string;
-        'harness.approval_scope'?: ApprovalScope;
+        'harness.approval_scope'?: string;
         'harness.approval_effect_class'?: string;
         'harness.flag_overrides'?: Record<string, unknown>;
         /** 本次运行开启的 Feature id（与 flag_overrides 互为明细/开关视图）。 */

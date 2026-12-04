@@ -95,7 +95,6 @@ export {
     configOverview,
     loadRuntimeConfig,
     loadRuntimeSettings,
-    resolveScopedPermission,
     resolveVendorPricingSource,
     saveRuntimeSettings,
     toRuntimeConfig,

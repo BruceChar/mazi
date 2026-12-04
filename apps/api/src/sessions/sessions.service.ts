@@ -77,14 +77,6 @@ export class SessionsService {
             body.goal && typeof body.goal === 'object'
                 ? (body.goal as Record<string, unknown>)
                 : undefined;
-        // Client hint (immediate run) wins; otherwise the backend resolves the
-        // scoped override: conversation → workspace → system default.
-        const requestedCeiling =
-            typeof goalBody?.permissionCeiling === 'string'
-                ? goalBody.permissionCeiling
-                : undefined;
-        const permissionCeiling =
-            requestedCeiling ?? this.runtime.resolvePermission(workspace, conversationId);
         // 运行设置 → GoalContract：轮次上限与成本上限随契约冻结（缺省 = 不设限）。
         // 非正数一律视为无效：0 轮 / 0 预算会让 run 在第一轮之前就停，等同于"没有输出"。
         const requestedMaxSteps = goalBody?.maxSteps;
@@ -135,7 +127,6 @@ export class SessionsService {
             userId,
             ...(projectId !== undefined ? { projectId } : {}),
             conversationId: sessionConversationId,
-            ...(permissionCeiling ? { permissionCeiling } : {}),
             ...(maxSteps !== undefined ? { maxSteps } : {}),
             ...(maxCostUsd !== undefined ? { maxCostUsd } : {}),
             parseIntent: true,
@@ -639,12 +630,6 @@ function planProposalOf(
                       }
                     : {}),
                 ...(requiredTools !== undefined ? { requiredTools } : {}),
-                ...(typeof value.permissionCeiling === 'string'
-                    ? {
-                          permissionCeiling:
-                              value.permissionCeiling as PlannedTask['permissionCeiling'],
-                      }
-                    : {}),
             };
         })
         .filter((item): item is PlannedTask => item !== undefined);

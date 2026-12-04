@@ -34,7 +34,6 @@ function digestOf(tools: readonly ToolConfig[]): string {
             name: tool.name,
             description: tool.description,
             parameters: tool.parameters,
-            minPermission: tool.minPermission,
             irreversible: tool.irreversible ?? false,
             sideEffects: [...tool.sideEffects].sort(),
         }))

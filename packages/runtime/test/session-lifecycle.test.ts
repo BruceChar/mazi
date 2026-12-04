@@ -24,7 +24,7 @@ function runtimeConfig(dir: string): RuntimeConfig {
         tools: [],
         dbPath: ':memory:',
         eventDir: dir,
-        goal: { permissionCeiling: 'read-only' },
+        goal: {},
         contextWindow: 64000,
         wiki: { enabled: false },
     };

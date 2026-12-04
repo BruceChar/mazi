@@ -173,9 +173,6 @@ export class AgentController {
             ...(strings(body.tools) !== undefined ? { tools: strings(body.tools) } : {}),
             ...(strings(body.skillIds) !== undefined ? { skillIds: strings(body.skillIds) } : {}),
             ...(typeof body.systemPrompt === 'string' ? { systemPrompt: body.systemPrompt } : {}),
-            ...(typeof body.defaultCeiling === 'string'
-                ? { defaultCeiling: body.defaultCeiling as AgentRole['defaultCeiling'] }
-                : {}),
             memoryPolicy: body.memoryPolicy === 'isolated' ? 'isolated' : 'inherit',
         };
         this.runtime.harness().registerAgentRole(role);
@@ -202,9 +199,6 @@ export class AgentController {
             ...(strings(body.tools) !== undefined ? { tools: strings(body.tools) } : {}),
             ...(strings(body.skillIds) !== undefined ? { skillIds: strings(body.skillIds) } : {}),
             ...(typeof body.systemPrompt === 'string' ? { systemPrompt: body.systemPrompt } : {}),
-            ...(typeof body.defaultCeiling === 'string'
-                ? { defaultCeiling: body.defaultCeiling as AgentRole['defaultCeiling'] }
-                : {}),
             ...(typeof body.memoryPolicy === 'string'
                 ? { memoryPolicy: body.memoryPolicy === 'isolated' ? 'isolated' : 'inherit' }
                 : {}),

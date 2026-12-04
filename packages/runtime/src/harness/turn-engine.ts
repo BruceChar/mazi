@@ -421,10 +421,6 @@ export class TurnEngine {
         const exec = this.h.ctx.tools.plane.config({
             rootGoalId,
             goalId,
-            level:
-                rootGoal?.permissionCeiling ??
-                this.h.ctx.assembly.config.goal?.permissionCeiling ??
-                'read-only',
             ...(sessionId !== undefined ? { sessionId } : {}),
             ...(allowedToolsOverride !== undefined ? { allowedToolsOverride } : {}),
             ...(memoryContext.projectId !== undefined
@@ -1042,9 +1038,6 @@ function riskLevelOfGoal(goal: Goal | undefined): PromptRiskLevel {
         goal?.contract.riskProfile.touchesExternalApi === true
     ) {
         return 'external';
-    }
-    if (goal?.permissionCeiling === 'workspace-write' || goal?.permissionCeiling === 'draft') {
-        return 'workspace-write';
     }
     return 'read-only';
 }

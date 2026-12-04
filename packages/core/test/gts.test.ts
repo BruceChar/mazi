@@ -7,7 +7,6 @@ describe('Goal 扁平契约（2026-09-17：intent 直接产 Goal，无树结构�
         expectTypeOf<Goal>().toHaveProperty('origin');
         expectTypeOf<Goal>().toHaveProperty('statement');
         expectTypeOf<Goal>().toHaveProperty('contract');
-        expectTypeOf<Goal>().toHaveProperty('permissionCeiling');
         expectTypeOf<Goal>().toHaveProperty('budget');
         expectTypeOf<Goal>().toHaveProperty('status');
     });

@@ -180,9 +180,6 @@ export async function runEvalTask(
                 ...(options.promptPackId !== undefined
                     ? { promptPackId: options.promptPackId }
                     : {}),
-                ...(options.permissionCeiling !== undefined
-                    ? { permissionCeiling: options.permissionCeiling }
-                    : {}),
                 ...(options.resumeGoalId !== undefined
                     ? { resumeGoalId: options.resumeGoalId }
                     : {}),

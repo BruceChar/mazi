@@ -1,5 +1,4 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import type { PermissionLevel } from '@mazi/core';
 import type { ProviderOverview, ProviderPricingView } from '@mazi/libs';
 import { builtinModelsFor } from '@mazi/provider';
 import type {
@@ -16,7 +15,7 @@ import type { WikiRuntimeOptions } from '../wiki/index.js';
 /**
  * settings.json 结构：系统级 Goal 配置，与 providers/tools 分离。
  *
- * - `goal.permissionCeiling` 是新工作区/会话的默认权限；
+ * - `goal` 只保留工具白名单与预算等非权限字段；权限统一由 guard.json 控制；
  * - `permissions` 是按作用域的覆盖：`workspace:<path>` 与 `conversation:<id>`，
  *   二者相互独立，解析顺序 会话 → 工作区 → 默认。
  */
@@ -34,10 +33,8 @@ export interface VendorPricingSource {
 
 export interface RuntimeSettingsFile {
     goal?: {
-        permissionCeiling?: PermissionLevel;
         allowedTools?: string[];
     };
-    permissions?: Record<string, string>;
     /**
      * 官方价目源：按**厂商（vendor）**配置（如 deepseek），而非全局单一地址；
      * 以后接入多个 vendor 时各自独立。`sourceUrl` 为兼容旧数据的默认厂商字段。
@@ -183,9 +180,6 @@ export function saveRuntimeSettings(settings: RuntimeSettingsFile, configDir?: s
     const next: RuntimeSettingsFile = {
         ...current,
         ...(settings.goal ? { goal: { ...current.goal, ...settings.goal } } : {}),
-        ...(settings.permissions
-            ? { permissions: { ...current.permissions, ...settings.permissions } }
-            : {}),
         ...(settings.prompts
             ? { prompts: mergeAgentPrompts(current.prompts, settings.prompts) }
             : {}),
@@ -223,22 +217,6 @@ export function saveRuntimeSettings(settings: RuntimeSettingsFile, configDir?: s
     };
     mkdirSync(paths.home, { recursive: true });
     writeFileSync(paths.settingsFile, `${JSON.stringify(next, null, 2)}\n`);
-}
-
-/**
- * 解析生效权限：`conversation:<id>` 覆盖 → `workspace:<path>` 覆盖 → 默认。
- * 二者独立，互不影响（不同会话/不同项目各自持有）。
- */
-export function resolveScopedPermission(
-    permissions: Record<string, string> | undefined,
-    opts: { workspace?: string; conversationId?: string; fallback: PermissionLevel },
-): PermissionLevel {
-    const map = permissions ?? {};
-    const conversationKey = opts.conversationId ? `conversation:${opts.conversationId}` : undefined;
-    if (conversationKey && map[conversationKey]) return map[conversationKey] as PermissionLevel;
-    const workspaceKey = `workspace:${opts.workspace && opts.workspace.length > 0 ? opts.workspace : '__free__'}`;
-    if (map[workspaceKey]) return map[workspaceKey] as PermissionLevel;
-    return opts.fallback;
 }
 
 /** 由已加载文件配置 + 存储路径默认值组装 RuntimeConfig（未显式传入则用 home 存储） */

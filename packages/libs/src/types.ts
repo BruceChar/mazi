@@ -106,10 +106,6 @@ export interface ConfigOverview {
     hasProvidersFile: boolean;
     /** Free-chat default workspace (backend-persisted). */
     freeChatWorkspace?: string;
-    /** System-level permission grant (Settings → General, backend-persisted). */
-    permissionCeiling?: string;
-    /** Scoped permission overrides: `workspace:<path>` / `conversation:<id>`. */
-    permissions?: Record<string, string>;
     /** @deprecated 旧版单一价目源；等价于 pricingSources.deepseek。 */
     pricingSourceUrl?: string;
     /** 各厂商（vendor）官方价目源：vendor → URL（Settings → Providers 下按 vendor 配置）。 */

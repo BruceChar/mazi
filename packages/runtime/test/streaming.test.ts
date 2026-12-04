@@ -35,7 +35,7 @@ function configIn(dir: string): RuntimeConfig {
         tools: [],
         dbPath: ':memory:',
         eventDir: dir,
-        goal: { allowedTools: [], permissionCeiling: 'read-only' },
+        goal: { allowedTools: [] },
         contextWindow: 64000,
     };
 }
@@ -141,8 +141,7 @@ describe('HarnessRuntime 流式事件（llm.stream_event）', () => {
                     name: 'probe.tool',
                     description: 'probe tool',
                     parameters: {},
-                    minPermission: 'read-only',
-                    sideEffects: [],
+sideEffects: [],
                     impl: async () => {
                         const snapshot = await runtimeRef!.goalSnapshot(rootGoalId);
                         observed = snapshot.goals.flatMap((goal) =>
@@ -156,7 +155,7 @@ describe('HarnessRuntime 流式事件（llm.stream_event）', () => {
             ],
             dbPath: ':memory:',
             eventDir: dir,
-            goal: { allowedTools: ['probe.tool'], permissionCeiling: 'read-only' },
+            goal: { allowedTools: ['probe.tool'] },
             contextWindow: 64000,
         };
 
@@ -210,14 +209,13 @@ describe('HarnessRuntime 流式事件（llm.stream_event）', () => {
                     name: 'fail.tool',
                     description: 'failing tool',
                     parameters: {},
-                    minPermission: 'read-only',
-                    sideEffects: [],
+sideEffects: [],
                     impl: async () => ({ ok: false, error: 'boom: file not found' }),
                 },
             ],
             dbPath: ':memory:',
             eventDir: dir,
-            goal: { allowedTools: ['fail.tool'], permissionCeiling: 'read-only' },
+            goal: { allowedTools: ['fail.tool'] },
             contextWindow: 64000,
         };
 
@@ -289,7 +287,7 @@ describe('HarnessRuntime 流式事件（llm.stream_event）', () => {
             tools: [],
             dbPath: ':memory:',
             eventDir: dir,
-            goal: { allowedTools: [], permissionCeiling: 'read-only' },
+            goal: { allowedTools: [] },
             contextWindow: 64000,
         };
 
@@ -389,7 +387,7 @@ describe('HarnessRuntime 流式事件（llm.stream_event）', () => {
             tools: [],
             dbPath: ':memory:',
             eventDir: dir,
-            goal: { allowedTools: [], permissionCeiling: 'read-only' },
+            goal: { allowedTools: [] },
             contextWindow: 64000,
         };
 
@@ -464,14 +462,13 @@ describe('HarnessRuntime 流式事件（llm.stream_event）', () => {
                     name: 'probe.tool',
                     description: 'probe tool',
                     parameters: {},
-                    minPermission: 'read-only',
-                    sideEffects: [],
+sideEffects: [],
                     impl: async () => ({ ok: true, content: 'ok' }),
                 },
             ],
             dbPath: ':memory:',
             eventDir: dir,
-            goal: { allowedTools: ['probe.tool'], permissionCeiling: 'read-only' },
+            goal: { allowedTools: ['probe.tool'] },
             contextWindow: 64000,
         };
 
@@ -527,14 +524,13 @@ describe('HarnessRuntime 流式事件（llm.stream_event）', () => {
                     name: 'probe.tool',
                     description: 'probe tool',
                     parameters: {},
-                    minPermission: 'read-only',
-                    sideEffects: [],
+sideEffects: [],
                     impl: async () => ({ ok: true, content: 'OBSERVED-RESULT' }),
                 },
             ],
             dbPath: ':memory:',
             eventDir: dir,
-            goal: { allowedTools: ['probe.tool'], permissionCeiling: 'read-only' },
+            goal: { allowedTools: ['probe.tool'] },
             contextWindow: 64000,
         };
 
@@ -604,7 +600,7 @@ describe('HarnessRuntime 流式事件（llm.stream_event）', () => {
             tools: [],
             dbPath: ':memory:',
             eventDir: dir,
-            goal: { allowedTools: [], permissionCeiling: 'read-only' },
+            goal: { allowedTools: [] },
             contextWindow: 64000,
         };
         const runtime = new HarnessRuntime(config, { llmProviders: { default: provider } });

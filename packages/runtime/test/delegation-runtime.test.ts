@@ -64,7 +64,6 @@ describe('delegate runtime tool', () => {
         try {
             const run = await runtime.runGoalSession('协调子任务', {
                 llmProviders: { default: llm },
-                permissionCeiling: 'read-only',
                 userId: 'u1',
                 projectId: 'p1',
                 maxCostUsd: 5,
@@ -78,7 +77,6 @@ describe('delegate runtime tool', () => {
                 rootGoalId: run.rootGoalId,
                 parentGoalId: run.rootGoalId,
                 roleId: 'reviewer',
-                permissionCeiling: 'read-only',
             });
             const events = runtime.eventBus.replay(run.rootGoalId);
             expect(events.some((event) => event.type === 'delegation.started')).toBe(true);

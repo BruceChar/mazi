@@ -56,9 +56,7 @@ export function buildReplanPlannerPrompt(request: ReplanRequest): string {
         .slice(0, 6)
         .map((item) => `- ${item.slice(0, 600)}`)
         .join('\n');
-    const availableTools = (request.availableTools ?? [])
-        .map((tool) => `${tool.name}(${tool.minPermission})`)
-        .join(', ');
+    const availableTools = (request.availableTools ?? []).map((tool) => `${tool.name}`).join(', ');
     return [
         '你是 Replan Planner。上一个 Task 未通过验收，请只规划**失败 Task 的补救工作**，不要重排整个计划。',
         `Task 数量 1-${DEFAULT_MAX_REPLAN_TASKS}；已完成并保留的 Task 不要重复。`,
@@ -133,7 +131,6 @@ function taskDigest(tasks: readonly Task[]): string {
             dependsOn: task.dependsOn ?? [],
             acceptance: task.acceptance.conditions,
             budget: task.budget ?? {},
-            permissionCeiling: task.permissionCeiling,
             requiredTools: task.requiredTools ?? [],
         }))
         .sort((left, right) => left.title.localeCompare(right.title));

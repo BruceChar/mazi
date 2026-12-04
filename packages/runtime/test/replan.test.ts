@@ -25,7 +25,6 @@ function goal(): Goal {
         touchesExternalApi: false,
       },
     },
-    permissionCeiling: 'workspace-write',
     budget: { maxCostUsd: 10 },
     status: 'active',
     createdAt: 1,
@@ -135,7 +134,7 @@ describe('createPlanRevision', () => {
 
   it('忽略未注册的 requiredTools 并记录警告，而不是拒绝整个补救计划', async () => {
     const availableTools: PlanTool[] = [
-      { name: 'fs.read', minPermission: 'read-only' },
+      { name: 'fs.read' },
     ];
     const result = await createPlanRevision({
       request: {
@@ -206,12 +205,10 @@ describe('createPlanRevision', () => {
           key: 'bad',
           title: 'Bad',
           acceptanceConditionIds: ['c1'],
-          permissionCeiling: 'autonomous',
           budget: { maxCostUsd: 5 },
         },
       ],
     });
-    expect(invalid.rejected?.join('\n')).toContain('权限超过 Goal 上限');
     expect(invalid.rejected?.join('\n')).toContain('预算超过剩余预算');
   });
 });
@@ -219,8 +216,8 @@ describe('createPlanRevision', () => {
 describe('replan planner prompt / factory', () => {
   it('prompt 包含失败原因、已完成 Task 与剩余预算', () => {
     const availableTools: PlanTool[] = [
-      { name: 'fs.read', minPermission: 'read-only' },
-      { name: 'rg', minPermission: 'read-only' },
+      { name: 'fs.read' },
+      { name: 'rg' },
     ];
     const prompt = buildReplanPlannerPrompt({
       goal: goal(),
@@ -265,7 +262,7 @@ describe('replan planner prompt / factory', () => {
     expect(prompt).toContain('汇总结果');
     expect(prompt).toContain('必须保留，不要重复规划');
     expect(prompt).toContain('边界必须清晰、互不重叠');
-    expect(prompt).toContain('可用工具：fs.read(read-only), rg(read-only)');
+    expect(prompt).toContain('可用工具：fs.read, rg');
     expect(prompt).toContain('只能使用上述可用工具');
   });
 

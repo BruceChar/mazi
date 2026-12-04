@@ -125,7 +125,7 @@ describe('sessions（Goal 坐标系：sessionId = rootGoalId）', () => {
             headers: { 'content-type': 'application/json' },
             payload: {
                 input: '读取 README.md 并汇报',
-                goal: { permissionCeiling: 'read-only', maxCostUsd: 0.5, maxSteps: 8 },
+                goal: { maxCostUsd: 0.5, maxSteps: 8 },
             },
         });
         const { sessionId } = created.json();

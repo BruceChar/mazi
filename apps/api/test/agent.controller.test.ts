@@ -81,7 +81,6 @@ describe('agent controller', () => {
             modelId: 'deepseek-v4',
             tools: ['fs.read', 'shell.run'],
             skillIds: ['project-wiki'],
-            defaultCeiling: 'workspace-write',
         });
         expect(registered.role).toMatchObject({
             roleId: 'tester',
@@ -102,7 +101,6 @@ describe('agent controller', () => {
             description: '写文档',
             modelId: 'deepseek-v4',
             tools: ['fs.read'],
-            defaultCeiling: 'read-only',
         });
         const updated = controller.updateRole('doc-writer', {
             label: '文档 Agent v2',
@@ -115,7 +113,6 @@ describe('agent controller', () => {
             description: '写文档',
             modelId: 'deepseek-mini',
             tools: ['fs.read'],
-            defaultCeiling: 'read-only',
             skillIds: ['doc-writer'],
         });
         const found = controller.roles().roles.find((role) => role.roleId === 'doc-writer');

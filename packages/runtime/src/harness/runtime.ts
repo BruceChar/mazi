@@ -1,15 +1,7 @@
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 
-import type {
-    EventBus,
-    Goal,
-    guard,
-    NegotiationAnswer,
-    PermissionLevel,
-    Step,
-    Task,
-} from '@mazi/core';
+import type { EventBus, Goal, guard, NegotiationAnswer, Step, Task } from '@mazi/core';
 import type { GoalTreeSnapshot, UserBehaviorView, UserQuestionView } from '@mazi/libs';
 import {
     type AgentRole,
@@ -567,7 +559,7 @@ export class HarnessRuntime {
 
     /**
      * Goal 执行的工具面：内置 CLI 预设 + config.tools → 经 v2 ToolGateway 判权的
-     * ToolSchema/执行器/白名单。supply 视图只暴露当前 permissionCeiling 允许的工具；
+     * ToolSchema/执行器/白名单。supply 视图只暴露当前角色/任务允许的工具；
      * 白名单缺省 = 全部可见工具；显式空数组 = 纯对话（不注入工具 schema）。
      */
     private async delegateAgents(
@@ -589,9 +581,6 @@ export class HarnessRuntime {
                 return {
                     statement,
                     roleId,
-                    ...(typeof value.ceiling === 'string'
-                        ? { ceiling: value.ceiling as PermissionLevel }
-                        : {}),
                     ...(typeof value.budget === 'object' && value.budget !== null
                         ? { budget: value.budget as DelegationProposal['budget'] }
                         : {}),
@@ -616,7 +605,6 @@ export class HarnessRuntime {
                         payload: {
                             roleId: context.role.roleId,
                             statement: context.proposal.statement,
-                            permissionCeiling: context.permissionCeiling,
                             budget: context.budget,
                             delegationDepth: delegationDepth + 1,
                         },
@@ -629,7 +617,6 @@ export class HarnessRuntime {
                 const child = await this.createGoalSession(context.proposal.statement, {
                     ...(projectId !== undefined ? { projectId } : {}),
                     ...(userId !== undefined ? { userId } : {}),
-                    permissionCeiling: context.permissionCeiling,
                     ...(context.role.modelId !== undefined
                         ? { modelId: context.role.modelId }
                         : {}),

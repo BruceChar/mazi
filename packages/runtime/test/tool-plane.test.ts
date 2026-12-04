@@ -58,7 +58,7 @@ function buildPlane(): { plane: ToolPlane; calls: string[] } {
     return { plane: new ToolPlane(deps), calls };
 }
 
-const parentGoal = { statement: 'root', permissionCeiling: 'read-only' } as unknown as Goal;
+const parentGoal = { statement: 'root' } as unknown as Goal;
 
 describe('ToolPlane', () => {
     it('检索工具面包含 research.plan / web.search / web.fetch', () => {

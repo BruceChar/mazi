@@ -8,8 +8,7 @@ function tool(name: string, sideEffects: ToolConfig['sideEffects'] = []): ToolCo
         name,
         description: name,
         parameters: { type: 'object', properties: {} },
-        minPermission: 'read-only',
-        sideEffects,
+sideEffects,
     };
 }
 

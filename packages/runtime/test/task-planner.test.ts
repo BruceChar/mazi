@@ -30,7 +30,6 @@ const goal: Goal = {
             touchesExternalApi: false,
         },
     },
-    permissionCeiling: 'workspace-write',
     budget: { maxCostUsd: 0.6, maxSteps: 6 },
     status: 'active',
     createdAt: 1,
@@ -159,12 +158,12 @@ describe('task-planner', () => {
 
     it('planner prompt 只暴露可用工具和 Goal 条件', () => {
         const tools: PlanTool[] = [
-            { name: 'fs.read', minPermission: 'read-only' },
-            { name: 'shell.run', minPermission: 'draft' },
+            { name: 'fs.read' },
+            { name: 'shell.run' },
         ];
         const prompt = buildTaskPlannerPrompt({ goal, availableTools: tools });
         expect(prompt).toContain('Task Planner');
-        expect(prompt).toContain('fs.read(read-only)');
+        expect(prompt).toContain('fs.read');
         expect(prompt).toContain('回答覆盖项目结构、风险和下一步');
         expect(prompt).toContain('1-6');
     });
@@ -172,9 +171,9 @@ describe('task-planner', () => {
 
 describe('task-planner 最近对话与拆分规则', () => {
     const tools: PlanTool[] = [
-        { name: 'fs.read', minPermission: 'read-only' },
-        { name: 'fs.write', minPermission: 'workspace-write' },
-        { name: 'shell.run', minPermission: 'draft' },
+        { name: 'fs.read' },
+        { name: 'fs.write' },
+        { name: 'shell.run' },
     ];
     const entryPrefix = '- assistant: '.length;
 

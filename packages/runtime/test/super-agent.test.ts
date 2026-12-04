@@ -60,7 +60,6 @@ describe('SuperAgent', () => {
         });
         expect(decision.taskKind).toBe('security');
         expect(decision.promptPackIds).not.toContain('general');
-        expect(decision).not.toHaveProperty('permissionCeiling');
         expect(decision).not.toHaveProperty('allowedTools');
     });
 });

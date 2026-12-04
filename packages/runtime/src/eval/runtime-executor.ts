@@ -30,7 +30,6 @@ export interface EvalRuntimePort {
 }
 
 export interface RuntimeEvalExecutorOptions {
-    permissionCeiling?: RunOptions['permissionCeiling'];
     projectPrefix?: string;
     /** 会话创建即回调 rootGoalId：UI 据此订阅 SSE、停止/恢复。 */
     onSessionStarted?: (taskId: string, rootGoalId: string) => void;
@@ -87,12 +86,6 @@ async function waitForStop(
     }
 }
 
-function permissionOf(context: EvalExecutionContext): RunOptions['permissionCeiling'] {
-    if (context.task.risk === 'read-only') return 'read-only';
-    if (context.task.risk === 'workspace-write') return 'workspace-write';
-    return 'approved';
-}
-
 function runOptionsOf(
     context: EvalExecutionContext,
     options: RuntimeEvalExecutorOptions,
@@ -100,7 +93,6 @@ function runOptionsOf(
     return {
         projectId: `${options.projectPrefix ?? 'eval'}:${context.task.id}`,
         allowedTools: context.task.allowedTools,
-        permissionCeiling: permissionOf(context),
         ...(context.modelId !== undefined ? { modelId: context.modelId } : {}),
         ...(context.promptPackId !== undefined ? { promptPackIds: [context.promptPackId] } : {}),
         ...(context.task.budget?.maxSteps !== undefined
@@ -108,9 +100,6 @@ function runOptionsOf(
             : {}),
         ...(context.task.budget?.maxCostUsd !== undefined
             ? { maxCostUsd: context.task.budget.maxCostUsd }
-            : {}),
-        ...(options.permissionCeiling !== undefined
-            ? { permissionCeiling: options.permissionCeiling }
             : {}),
     };
 }

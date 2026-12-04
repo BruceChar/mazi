@@ -1,9 +1,8 @@
 /**
  * @mazi/core —— AHF 契约层（旧 Session/Turn/Step/Capacity 执行模型已移除）。
- * 保留：provider-core / permissions(档位+效果域) / goal-coordinate(Goal-Task-Step) /
+ * 保留：provider-core / effects(效果域) / goal-coordinate(Goal-Task-Step) /
  * observability(事件契约) / usage / id(ulid)。
  *
- * 权限系统 v3 位于 `authz` 命名空间（数据语义 + 三问求值 + 执行网关）。
  */
 
 export * from './capabilities.js';

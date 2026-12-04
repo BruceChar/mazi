@@ -56,7 +56,6 @@ export interface ExperimentArmSpecView {
     loopMode?: 'default' | 'dynamic' | string;
     skills?: string[];
     features?: Record<string, boolean>;
-    permissionCeiling?: string;
     reasoningLevel?: string;
 }
 
@@ -265,7 +264,6 @@ export function armConfigSummary(arm: ExperimentArmView): string {
     parts.push('模型 ' + (model || '（默认）'));
     const skills = arm.metrics?.skills ?? arm.spec.skills ?? [];
     parts.push('技能 ' + (skills.length > 0 ? skills.join(', ') : '（全局挂载）'));
-    if (arm.spec.permissionCeiling) parts.push('权限 ' + arm.spec.permissionCeiling);
     if (arm.spec.reasoningLevel) parts.push('推理 ' + arm.spec.reasoningLevel);
     const loop = arm.metrics?.loopMode ?? arm.spec.loopMode;
     if (loop) parts.push('循环 ' + loop);
@@ -282,19 +280,12 @@ export function canCompare(view: ExperimentView): boolean {
 }
 /* ---- 新建实验表单 → spec（纯函数，便于单测） ---- */
 
-export type ExperimentVariableKind =
-    | 'feature'
-    | 'skill'
-    | 'model'
-    | 'permission'
-    | 'reasoning'
-    | 'loopMode';
+export type ExperimentVariableKind = 'feature' | 'skill' | 'model' | 'reasoning' | 'loopMode';
 
 export const EXPERIMENT_KIND_LABELS: Record<ExperimentVariableKind, string> = {
     feature: 'Feature 开关',
     skill: 'Skill 集合',
     model: '模型',
-    permission: '权限档位',
     reasoning: '推理强度',
     loopMode: '循环模式',
 };
@@ -313,8 +304,6 @@ export interface ExperimentFormState {
     skillsB: string[];
     reasoningA: string;
     reasoningB: string;
-    permissionA: string;
-    permissionB: string;
     /** 两臂执行 loop：default / dynamic。 */
     loopA: string;
     loopB: string;
@@ -381,14 +370,6 @@ export function buildExperimentSpec(form: ExperimentFormState): ExperimentSpecDr
         treatment = form.reasoningB;
         armA.reasoningLevel = form.reasoningA;
         armB.reasoningLevel = form.reasoningB;
-    } else {
-        if (form.permissionA.length === 0 || form.permissionB.length === 0) {
-            return { error: '请选择两臂权限档位' };
-        }
-        baseline = form.permissionA;
-        treatment = form.permissionB;
-        armA.permissionCeiling = form.permissionA;
-        armB.permissionCeiling = form.permissionB;
     }
 
     const spec: Record<string, unknown> = {

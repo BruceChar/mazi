@@ -182,62 +182,6 @@ export const workspaceRoot = ref<string>('');
 /** 随心聊（未选项目）默认工作区；后端配置，用于标题展示与设置。 */
 export const freeChatWorkspace = ref<string>('');
 
-/**
- * Effective permission for the current context, resolved by the backend scope
- * maps: `conversation:<id>` override → `workspace:<path>` override → system
- * default. The two scopes are independent and persisted in settings.json
- * (server-authoritative; no client-side seed).
- */
-export const sessionPermission = ref<string>('read-only');
-
-function effectiveWorkspaceKey(): string {
-    // Match the backend resolution (targetContext.workspace → selected → free):
-    // the active conversation's workspace wins, else the selected workspace.
-    const active = conversations.value.find((c) => c.conversationId === currentConversation.value);
-    return active?.workspace || workspaceRoot.value || '__free__';
-}
-
-export function refreshSessionPermission(): void {
-    const permissions = cfg.value?.permissions ?? {};
-    const conversationKey = currentConversation.value
-        ? `conversation:${currentConversation.value}`
-        : undefined;
-    const workspaceKey = `workspace:${effectiveWorkspaceKey()}`;
-    sessionPermission.value =
-        (conversationKey ? permissions[conversationKey] : undefined) ??
-        permissions[workspaceKey] ??
-        cfg.value?.permissionCeiling ??
-        'read-only';
-}
-
-/**
- * 输入框选择器：写入当前**会话**（有活动会话时）或当前**工作区**（项目/随心聊）
- * 的独立覆盖。不改系统默认，也不影响其他会话/工作区。
- */
-export async function setSessionPermission(value: string): Promise<void> {
-    sessionPermission.value = value;
-    const conversationId = currentConversation.value;
-    try {
-        cfg.value = await api('/api/permissions', {
-            method: 'POST',
-            headers: { 'content-type': 'application/json' },
-            body: JSON.stringify(
-                conversationId
-                    ? { scope: 'conversation', key: conversationId, permissionCeiling: value }
-                    : {
-                          scope: 'workspace',
-                          key: effectiveWorkspaceKey(),
-                          permissionCeiling: value,
-                      },
-            ),
-        });
-        ui.err = null;
-    } catch (error) {
-        // 写入失败（如后端未就绪）不要留下「全局改了」的假象：回退到解析值。
-        ui.err = String(error);
-        refreshSessionPermission();
-    }
-}
 export const projects = ref<Project[]>([]);
 export const busy = ref<boolean>(false);
 let pendingBusyOperations = 0;
@@ -259,9 +203,6 @@ export const activeRunId = ref<string | null>(null);
 /** 当前前台执行中的 run 与等待执行的 FIFO run。 */
 export const executionQueue = ref<ExecutionQueueItem[]>([]);
 export const currentConversation = ref<string | null>(null);
-// 切换会话 → 重新解析该会话的权限（会话覆盖 → 工作区覆盖 → 系统默认），
-// 因此一个会话/项目的设置不会串到其他会话/项目。
-watch(currentConversation, () => refreshSessionPermission());
 /** Goal-tree snapshot of the current run (GET /api/sessions/:id/timeline). */
 export const detail = ref<GoalTreeSnapshot | null>(null);
 /** Per-run timeline cache (rootGoalId -> snapshot) for displaying old runs */
@@ -463,7 +404,6 @@ export async function loadConfig(): Promise<void> {
         cfg.value = null;
         ui.err = String(error);
     }
-    refreshSessionPermission();
 }
 
 /** 单模式权限边界（Settings → Auth；后端 guard.json）。 */
@@ -499,21 +439,6 @@ export async function saveGuardConfig(raw: string): Promise<boolean> {
     } catch (error) {
         ui.err = String(error);
         return false;
-    }
-}
-
-/** 写入系统级权限 grant（POST /api/config/goal；Settings → General）并刷新配置。 */
-export async function setPermissionCeiling(value: string): Promise<void> {
-    try {
-        cfg.value = await api('/api/config/goal', {
-            method: 'POST',
-            headers: { 'content-type': 'application/json' },
-            body: JSON.stringify({ permissionCeiling: value }),
-        });
-        ui.err = null;
-        refreshSessionPermission();
-    } catch (error) {
-        ui.err = String(error);
     }
 }
 
@@ -587,7 +512,6 @@ export async function loadWorkspace(): Promise<void> {
     } catch {
         workspaceRoot.value = '';
     }
-    refreshSessionPermission();
 }
 
 /** 保存「随心聊」默认工作区（空 → 后端回退 $MAZI_HOME/workspace）。 */
@@ -1110,7 +1034,6 @@ export async function openConversation(conversationId: string): Promise<void> {
     // 排队 run 只在执行队列卡展示；点击其会话不能抢走当前 run 的 SSE。
     if (latest && isRunQueued(latest.rootGoalId)) return;
     currentConversation.value = conversationId;
-    refreshSessionPermission();
     if (latest) {
         await openRun(latest.rootGoalId);
     } else {
@@ -1173,7 +1096,6 @@ export async function createRun({
         });
         if (created.conversationId && !shouldQueue) {
             currentConversation.value = created.conversationId;
-            refreshSessionPermission();
         }
         if (exec) {
             executionQueue.value = enqueueExecution(executionQueue.value, {

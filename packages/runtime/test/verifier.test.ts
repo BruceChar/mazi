@@ -23,7 +23,6 @@ function goalWithConditions(conditions: CheckableCondition[]): Goal {
                 touchesExternalApi: false,
             },
         },
-        permissionCeiling: 'read-only',
         budget: {},
         status: 'active',
         createdAt: 1,

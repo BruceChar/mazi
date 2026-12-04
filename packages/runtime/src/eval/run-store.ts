@@ -1,5 +1,4 @@
 import { DatabaseSync } from 'node:sqlite';
-import type { PermissionLevel } from '@mazi/core';
 import type { EvalReport } from './types.js';
 
 export type EvalRunStatus = 'running' | 'completed' | 'failed' | 'aborted';
@@ -35,7 +34,6 @@ export interface EvalRunRecord {
     promptPackId?: string;
     workspace?: string;
     /** 运行级权限上限；恢复运行时沿用，保证中断前后条件一致。 */
-    permissionCeiling?: PermissionLevel;
     /** 单任务截止预算（毫秒）；resume 沿用，不接受重新取缺省。 */
     timeoutMs?: number;
     /**

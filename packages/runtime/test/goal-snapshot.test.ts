@@ -20,7 +20,6 @@ const goal = (id: ULID, rootId: ULID = id): Goal => ({
             touchesExternalApi: false,
         },
     },
-    permissionCeiling: 'read-only',
     budget: {},
     status: 'active',
     createdAt: 1,

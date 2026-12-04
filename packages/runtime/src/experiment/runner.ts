@@ -331,7 +331,6 @@ export class ExperimentRunner {
         const promptFragment = effective?.promptFragment;
         const modelId = arm.modelId ?? baseline.modelId;
         const loopMode = arm.loopMode ?? baseline.loopMode;
-        const permissionCeiling = arm.permissionCeiling ?? baseline.permissionCeiling;
         const reasoningLevel =
             arm.reasoningLevel ?? effective?.reasoningLevel ?? baseline.reasoningLevel;
 
@@ -339,7 +338,6 @@ export class ExperimentRunner {
             freshContext: spec.carryContext !== true,
             ...(modelId !== undefined ? { modelId } : {}),
             ...(loopMode !== undefined ? { loopMode } : {}),
-            ...(permissionCeiling !== undefined ? { permissionCeiling } : {}),
             ...(reasoningLevel !== undefined ? { reasoningLevel } : {}),
             ...(promptFragment !== undefined && promptFragment.length > 0
                 ? { promptFragment }

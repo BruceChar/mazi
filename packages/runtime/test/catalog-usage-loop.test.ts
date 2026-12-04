@@ -71,7 +71,7 @@ describe('catalog 凭证闭环：运行时 usage → UsageRecord', () => {
                 tools: [],
                 dbPath: ':memory:',
                 eventDir: dir,
-                goal: { allowedTools: [], permissionCeiling: 'read-only' },
+                goal: { allowedTools: [] },
                 contextWindow: 64000,
             };
             const runtime = new HarnessRuntime(config, {
@@ -107,7 +107,7 @@ describe('catalog 凭证闭环：运行时 usage → UsageRecord', () => {
                 tools: [],
                 dbPath: ':memory:',
                 eventDir: dir,
-                goal: { allowedTools: [], permissionCeiling: 'read-only' },
+                goal: { allowedTools: [] },
             };
             const runtime = new HarnessRuntime(config, {
                 llmProviders: { default: usageProvider() },

@@ -354,7 +354,6 @@ export class ProjectWikiMaintenanceService {
             .createGoalSession(projectWikiPrompt(kind, updatePlan), {
                 workspaceRoot: workspace,
                 projectId: projectIdForWorkspace(workspace),
-                permissionCeiling: 'workspace-write',
                 parseIntent: false,
                 taskPlanning: false,
                 skillIds,

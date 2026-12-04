@@ -28,7 +28,6 @@ function goal(over: Partial<Goal> = {}): Goal {
                 touchesExternalApi: false,
             },
         },
-        permissionCeiling: 'workspace-write',
         budget: { maxCostUsd: 10 },
         status: 'active',
         createdAt: 1,
@@ -73,9 +72,9 @@ describe('plan graph', () => {
                 },
             ],
             availableTools: [
-                { name: 'rg', minPermission: 'read-only' },
-                { name: 'sd', minPermission: 'workspace-write' },
-                { name: 'shell.run', minPermission: 'workspace-write' },
+                { name: 'rg' },
+                { name: 'sd' },
+                { name: 'shell.run' },
             ],
             id: () => ids[cursor++]!,
         });
@@ -104,7 +103,6 @@ describe('plan graph', () => {
                     title: 'A',
                     dependsOn: ['b'],
                     acceptanceConditionIds: [condition],
-                    permissionCeiling: 'autonomous',
                     budget: { maxCostUsd: 8, maxSteps: 3 },
                     requiredTools: ['host.x'],
                 },
@@ -130,7 +128,6 @@ describe('plan graph', () => {
 
         expect(compiled.validation.ok).toBe(false);
         expect(compiled.validation.rejected.join('\n')).toContain('计划存在环');
-        expect(compiled.validation.rejected.join('\n')).toContain('权限超过 Goal 上限');
         expect(compiled.validation.rejected.join('\n')).toContain('成本预算之和超过父预算');
         expect(compiled.validation.rejected.join('\n')).toContain('轮次预算之和超过父预算');
         expect(compiled.validation.rejected.join('\n')).toContain('未注册工具');
@@ -148,7 +145,6 @@ describe('plan graph', () => {
                 title: 'one',
                 acceptance: { conditions: [condition] },
                 status: 'active' as const,
-                permissionCeiling: 'read-only' as const,
             },
         ];
         expect(validatePlanGraph([target], tasks).ok).toBe(true);

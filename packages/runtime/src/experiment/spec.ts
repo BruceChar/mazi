@@ -75,8 +75,6 @@ function baselineOf(value: unknown): ExperimentBaseline {
     if (skillIds !== undefined) baseline.skillIds = skillIds;
     const features = flagMap(record.features);
     if (features !== undefined) baseline.features = features;
-    const permissionCeiling = optionalText(record.permissionCeiling);
-    if (permissionCeiling !== undefined) baseline.permissionCeiling = permissionCeiling;
     const reasoningLevel = optionalText(record.reasoningLevel);
     if (reasoningLevel !== undefined) baseline.reasoningLevel = reasoningLevel;
     return baseline;
@@ -97,8 +95,6 @@ function armOf(value: unknown, index: number): ExperimentArmSpec {
     if (skills !== undefined) arm.skills = skills;
     const features = flagMap(record.features);
     if (features !== undefined) arm.features = features;
-    const permissionCeiling = optionalText(record.permissionCeiling);
-    if (permissionCeiling !== undefined) arm.permissionCeiling = permissionCeiling;
     const reasoningLevel = optionalText(record.reasoningLevel);
     if (reasoningLevel !== undefined) arm.reasoningLevel = reasoningLevel;
     return arm;

@@ -40,7 +40,7 @@ function configIn(dir: string): RuntimeConfig {
         tools: [],
         dbPath: ':memory:',
         eventDir: dir,
-        goal: { allowedTools: [], permissionCeiling: 'read-only' },
+        goal: { allowedTools: [] },
         contextWindow: 64000,
     };
 }
@@ -163,7 +163,7 @@ describe('Conversation 共享上下文', () => {
             tools: [],
             dbPath: ':memory:',
             eventDir: dir,
-            goal: { allowedTools: [], permissionCeiling: 'read-only' },
+            goal: { allowedTools: [] },
             contextWindow: 64000,
         };
         const runtime = new HarnessRuntime(config, { llmProviders: { ds: provider } });

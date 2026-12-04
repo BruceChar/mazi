@@ -68,7 +68,7 @@ function configIn(dir: string, agentPrompts?: RuntimeConfig['agentPrompts']): Ru
         tools: [],
         dbPath: ':memory:',
         eventDir: dir,
-        goal: { allowedTools: [], permissionCeiling: 'read-only' },
+        goal: { allowedTools: [] },
         contextWindow: 64000,
         ...(agentPrompts !== undefined ? { agentPrompts } : {}),
     };
@@ -126,11 +126,10 @@ describe('settings.json prompts 段持久化', () => {
         const dir = tmp();
         saveRuntimeSettings({ prompts: { main: '主 Agent 提示' } }, dir);
         saveRuntimeSettings({ prompts: { intent: '意图提示' } }, dir);
-        saveRuntimeSettings({ goal: { permissionCeiling: 'workspace-write' } }, dir);
+        saveRuntimeSettings({ goal: {} }, dir);
 
         const config = loadRuntimeConfig(dir);
         expect(config.agentPrompts).toEqual({ main: '主 Agent 提示', intent: '意图提示' });
-        expect(config.goal?.permissionCeiling).toBe('workspace-write');
     });
 
     it('空白值不写入配置（等价于恢复默认）', () => {

@@ -557,7 +557,6 @@ describe('结构化 constraint → 机械条款（P2）', () => {
                     touchesExternalApi: false,
                 },
             },
-            permissionCeiling: 'read-only' as const,
             budget: {},
             status: 'active' as const,
             createdAt: 1,
