@@ -20,7 +20,7 @@
 | 克隆备选 | CosyVoice 3（Apache-2.0，0.5B，跨语种/情感克隆） | 中文方言与情感克隆强，流式延迟略高于 Qwen3-TTS |
 | 明确不选 | Fish Speech、IndexTTS2、F5-TTS、Higgs Audio、Voxtral TTS 作商业默认 | 许可为研究/非商用或附加限制，不能进默认分发包 |
 | 端到端开源 | Moshi（7B，全双工 ~200ms）只作研究原型 | 推理能力弱、**不支持函数调用**，无法承载 mazi 的工具/审批体系 |
-| 云端 S2S | Qwen-Omni Realtime 等可作「低延迟可选模式」 | 实测 ~700ms 级、支持语义打断与工具调用；但与「默认不上传音频」冲突，必须显式开启 |
+| 云端 S2S | 豆包 Seeduplex Realtime / Qwen-Omni Realtime 可作「低延迟可选模式」 | 豆包已规模化：全双工、~700ms 级、支持语义打断、克隆音色与工具；但与「默认不上传音频」冲突，必须显式开启 |
 
 **一句话**：mazi 应该做的是「**本地级联流式 + 可插拔 TTS 音色**」，而不是接一个开箱即用的语音助手 App。开源框架里 Pipecat/LiveKit 值得学、Micdrop 最适合抄协议；真正决定「像真人」的不是框架，而是**端点检测、打断、首包延迟、短句口语化、音色与韵律**这五件事。
 
@@ -219,11 +219,75 @@
 | Micdrop 直接作为核心依赖 | ★★★★ | 可先 PoC；但核心会话/事件/审批仍需 mazi 自己掌控，建议只借鉴协议 |
 | TEN | ★★ | 许可与栈都不匹配，不选 |
 | Moshi / 本地 S2S | ★★ | 研究开关，不承载工具与审批 |
-| 云端 Omni Realtime | ★★★ | 显式可选的「低延迟模式」，默认关闭 |
+| 云端 Omni Realtime / 豆包 Seeduplex | ★★★★ | 显式可选的「低延迟/高自然度」模式，默认关闭；豆包是当前最接近「真人通话」的托管方案 |
 
 ---
 
-## 6. 未核实 / 需实测清单
+## 6. 对照：豆包语音聊天是怎么做的（公开资料）
+
+> 以下全部来自官方博客、火山引擎文档与公开报道，加上合理推断；不代表内部实现细节。
+
+### 6.1 三代产品
+
+| 时间 | 模型 | 形态 | 关键变化 |
+| --- | --- | --- | --- |
+| 2025-01 | 豆包实时语音大模型 | 端到端 S2S，半双工 | 面向亿级用户规模化；官方称裸模型 ~700ms，可打断 |
+| 2026-04 | **Seeduplex** | 原生全双工语音 LLM | 「边听边说」；判停延迟 -250ms、打断响应 -300ms、误回复/误打断 -50%、抢话 -40% |
+| 2026-08 | **SeedRealtime** | 音视频全双工 | 声音 + 画面 + 文本统一建模；官方称对话节奏问题比级联少一半 |
+
+关键点：豆包不是「ASR → LLM → TTS」拼接，而是**一个模型同时做语音理解与语音生成**。上一代还依赖外置 VAD 判停；Seeduplex 起把声学特征和语义上下文交给同一个 LLM 决策，**不再靠独立 VAD 机械切分**。
+
+### 6.2 它为什么听起来像真人
+
+| 能力 | 做法（公开描述） | 效果 |
+| --- | --- | --- |
+| **全双工** | 输出语音的同时继续接收麦克风输入流；模型在「继续说 / 停下听 / 不回应」之间实时决策 | 不再是一问一答的步话机 |
+| **动态判停** | 联合语音与语义判断「你是说完了还是在思考」；停顿、结巴、改口都能等 | 抢话减少 40%，判停 MOS +8% |
+| **抗干扰** | 持续理解整个声学环境，区分主用户、旁人闲聊、背景噪声 | 误回复/误打断减半 |
+| **语义打断** | 不是「有声音就停」，而是理解「等一下」「我先记一下」的意图 | 打断响应快 ~300ms |
+| **副语言** | 保留语气、情绪、停顿、笑声；支持「嗯」「好的」等承接语 | 对话流畅度 MOS +12% |
+| **声音控制** | 自然语言控制情绪、语速、音量、声线、风格；支持唱歌、方言 | 表现力接近真人 |
+
+### 6.3 对外接入方式
+
+火山引擎把同一套能力开放为 **豆包实时语音模型 3.0（Seeduplex）**：
+
+- WebSocket + 纯 JSON 文本帧；音频 Base64 内嵌；
+- 输入 PCM/Opus，单声道 16kHz、int16，推荐 20ms 一包（640B）；
+- 事件语义：`session.create`、`input_audio_buffer.append`、`conversation.item.create`、`response.cancel`；下行 `response.output_audio.delta`、`response.done`；
+- `extension` 透传克隆音色、热词、工具调用、上下文初始化；
+- 官方定位：低延迟、多模态、S2S 实时对话。
+
+**这意味着**：如果接受音频出网，接火山引擎 Realtime 3.0 就能拿到接近豆包 App 的体验，不需要自己复现 Seeduplex。
+
+### 6.4 「声纹识别」到底是哪一个？
+
+这里最容易混淆。至少有三件不同的事：
+
+| 名称 | 做什么 | 输入/输出侧 | 豆包 App | 火山引擎 B2B |
+| --- | --- | --- | --- | --- |
+| **声音复刻**（voice cloning） | 让 AI **用你的音色说话** | 输出侧：音色 | ✅ 设置 → 声音 →「克隆我的声音」；最短 5s | ✅ 5s 1:1 复刻；另有文字/图片生成音色 |
+| **声纹识别**（speaker verification / identification） | 判断**现在说话的人是谁** | 输入侧：身份 | ❌ 截至 2026-12 的公开客服口径仍是「暂未支持」，用户一直在提这个诉求 | ✅ `VoicePrint.Mode=2`；注册 5–30s；1–3 个 ID；AI 认主/家庭成员 |
+| **声纹降噪**（target speaker extraction） | 只保留注册用户的声音，过滤旁人 | 输入侧：降噪 | 未核实是否用于 App 通话 | ✅ `VoicePrint.Mode=1`；只保留目标说话人 |
+
+补充事实：
+
+- 豆包隐私政策明确：**PICO 语音唤醒只识别关键词，不收集声纹**；豆包会议的「声纹特征」只用于**匿名说话人聚类**，不关联身份。
+- 豆包 App 里你能看到的「克隆我的声音」是**声音复刻**，不是声纹识别。
+- 真正的「区分谁在说话」在火山引擎的**实时对话式 AI / 大模型 ASR** 里：注册声纹后，可做 AI 认主、家庭成员识别、声纹降噪，甚至按说话人召回不同长期记忆。
+
+**所以**：你看到的「声纹识别」大概率是「声音复刻」的营销说法，或者是在火山引擎文档里看到的 B2B 能力；豆包 App 本身还没有把「声纹识别」做成面向用户的默认功能。
+
+### 6.5 对 mazi 的启示
+
+1. **豆包证明了端到端全双工是体验上限**，但它依赖超大模型 + GPU 集群 + 高并发工程；mazi 本地单机复现不了。
+2. **本地默认仍是级联**：Smart Turn + barge-in + 流式 TTS 能做到「自然可用」，但做不到豆包的「边听边说、抗旁人干扰」。
+3. **如果允许音频出网**：豆包 Realtime 3.0 是 mazi 最短的「近真人」路径，且自带克隆音色、热词、工具调用；应作为 P3 可选 provider，而不是默认。
+4. **声纹识别不要混进「音色定制」**：mazi 的 `VoiceProfile` 只解决「助手用什么声音」；「谁在说话」是另一条敏感生物识别链路，默认关闭。
+
+---
+
+## 7. 未核实 / 需实测清单
 
 | # | 事项 | 现状 | 验证方式 |
 | --- | --- | --- | --- |
@@ -233,14 +297,14 @@
 | R4 | 浏览器 AEC 对外放 TTS 的抑制效果 | 依赖设备/浏览器 | Chrome/Safari/Edge + MacBook 外放/耳机，测自打断率 |
 | R5 | 本地流式 ASR 中文 CER / 首 partial | 现有 14M 模型偏弱 | 换 Paraformer streaming / 更大 zipformer 对比 |
 | R6 | 唤醒词中文误唤醒 | openWakeWord 中文模型需自训 | 8 小时环境音 + 电视/人声，统计 FA/h |
-| R7 | 云端 Omni Realtime 的国内可用性/价格/合规 | 阿里云百炼有 Realtime，价格见官方 | 申请试用，测 700ms 与工具调用 |
+| R7 | 豆包 Realtime 3.0 / Seeduplex 的国内可用性、价格、并发与合规 | 火山引擎已开放 WebSocket；价格与配额见官方 | 申请试用，测首包、打断、克隆音色与工具调用 |
 | R8 | 克隆水印的可听性与鲁棒性 | AudioSeal 类方案许可/效果未核实 | 离线测试 + 法务确认 |
 | R9 | macOS 后台/锁屏时的麦克风与定时器行为 | 浏览器明确会挂起 | Tauri 壳实测 |
 | R10 | 多会话并发时 TTS/ASR 的 CPU/GPU 争抢 | 单用户假设 | 2 路并发压测 |
 
 ---
 
-## 7. 参考资料
+## 8. 参考资料
 
 **框架**
 - LiveKit Agents 与 Pipecat 官方对比：https://livekit.com/blog/best-open-source-voice-and-video-ai-agent-frameworks
@@ -255,6 +319,17 @@
 - 企业级实时语音 Agent 教程（级联 755ms、Qwen3-Omni 自托管 146s）：https://arxiv.org/html/2603.05413
 - Moshi 全双工与限制：https://www.sevenlabs.site/blogs/best-open-source-real-time-voice-agent-models-2026
 - Qwen3-Omni / Qwen3.5-Omni Realtime（云端语义打断、声音克隆、工具调用）：https://help.aliyun.com/zh/model-studio/s2s-model/
+
+**豆包 / 火山引擎**
+- 2025 豆包实时语音大模型（端到端 S2S，裸模型 ~700ms）：https://team.doubao.com/en/special/realtime_voice
+- Seeduplex 全双工语音 LLM（判停 -250ms、打断 -300ms、误回复/误打断 -50%）：https://research.doubao.com/en/blog/introducing-seed-full-duplex-speech-llm-attentive-listening-robust-interference-suppression-enabling-more-natural-interaction
+- SeedRealtime 音视频全双工（2026-08 豆包 App 全量）：https://seed.bytedance.com/zh/SeedRealtime
+- 豆包实时语音模型 3.0（Seeduplex）接入协议（WS/JSON/16k/20ms）：https://docs.volcengine.com/docs/doubao-voice/access-must-read?lang=en
+- 豆包声音复刻（最短 5s、跨语种）与音色设计：https://www.volcengine.com/docs/6561/163032?lang=zh
+- 实时对话式 AI 声纹配置（Mode 1 降噪 / Mode 2 识别）：https://www.volcengine.com/docs/6348/2122016?lang=zh
+- 大模型 ASR 声纹匹配 / 说话人分离：https://docs.volcengine.com/docs/doubao-voice/speaker-separation?lang=zh
+- 声纹注册/管理接口（5–30s，1–3 个 ID）：https://docs.volcengine.com/docs/doubao-voice/voice-print-registration-management-api?lang=zh
+- 豆包隐私政策（会议匿名声纹聚类、PICO 唤醒不收集声纹）：https://www.doubao.com/legal/privacy?external=true
 
 **轮次 / VAD / 唤醒**
 - Smart Turn v3.2（BSD-2，23 语含中文，8M，<100ms）：https://cloud.soniqo.audio/guides/turn
