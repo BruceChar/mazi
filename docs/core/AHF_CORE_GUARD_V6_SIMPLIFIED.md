@@ -208,7 +208,7 @@ apps/api/src/permissions/*                      改为 /api/guard/decisions（�
 - `PermissionAuditPanel` 改为决策记录面板：按 verdict / basis / tool / 时间过滤，展示 judge 理由与人工决定。
 - 新增 `guard.json` 编辑入口（目录根、域名白名单、禁用清单），保存前做 schema 校验（取代现在的「命令审批规则」编辑器）。
 
-**净减少**：约 6,600 行（实现 + 测试）→ 约 1,000 行。
+**净减少**：现有实现 + 测试约 7,300 行（core/authz 4,158 + 权限测试 2,652 + runtime 桥接 823）→ 新实现 + 测试约 1,100 行。
 
 ---
 
