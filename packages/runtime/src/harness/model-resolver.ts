@@ -61,6 +61,11 @@ export class ModelResolver {
         private readonly llmProviders: Map<string, LLMProvider>,
     ) {}
 
+    /** 按 provider id 取已装配的 provider；未装配 → undefined。 */
+    providerFor(providerId: string): LLMProvider | undefined {
+        return this.llmProviders.get(providerId);
+    }
+
     /** 无显式 modelId 时的默认模型：provider 池里首个有默认模型的 provider。 */
     defaultModelChoice(): { providerId: string; modelId: string } | undefined {
         for (const [providerId, provider] of this.llmProviders) {

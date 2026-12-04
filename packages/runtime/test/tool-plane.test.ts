@@ -7,6 +7,8 @@ import { AgentRoleRegistry } from '../src/agent/roles.js';
 import type { ToolCallResult } from '../src/config.js';
 import { DefaultEventBus } from '../src/events/event-bus.js';
 import { DefaultFaultPipeline } from '../src/faults/pipeline.js';
+import { GuardApprovalMemory } from '../src/guard/approval-memory.js';
+import { defaultGuardConfig, guardConfigDigest } from '../src/guard/config.js';
 import { HookRunner } from '../src/hooks/runner.js';
 import type { RuntimeConfig } from '../src/config.js';
 import { RuntimeToolRegistry } from '../src/tool-gateway/registry.js';
@@ -21,15 +23,24 @@ function buildPlane(): { plane: ToolPlane; calls: string[] } {
         providers: [],
         tools: [],
     } as unknown as RuntimeConfig;
+    const root = mkdtempSync(join(tmpdir(), 'mazi-tool-plane-'));
+    const guardConfig = defaultGuardConfig({ home: root, workspaceRoot: root });
     const deps: ToolPlaneDeps = {
         config,
         toolRegistry: new RuntimeToolRegistry([]),
-        workspaceRoot: mkdtempSync(join(tmpdir(), 'mazi-tool-plane-')),
+        workspaceRoot: root,
         hooks: new HookRunner({ emit: () => {} }),
         faults: new DefaultFaultPipeline(),
         bus: new DefaultEventBus({ eventDir: mkdtempSync(join(tmpdir(), 'mazi-events-')) }),
         approvalStore: new authz.InMemoryApprovalStore(),
         commandPolicy: {},
+        guardConfig,
+        guardConfigDigest: guardConfigDigest(guardConfig),
+        guardApprovalMemory: new GuardApprovalMemory(),
+        modelResolver: {
+            providerFor: () => undefined,
+            defaultModelChoice: () => undefined,
+        } as unknown as ToolPlaneDeps['modelResolver'],
         wiki: new WikiService({
             home: mkdtempSync(join(tmpdir(), 'mazi-home-')),
             workspace: mkdtempSync(join(tmpdir(), 'mazi-ws-')),

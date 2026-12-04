@@ -1,14 +1,17 @@
 import { dirname } from 'node:path';
-import type { authz, Goal, PermissionLevel, ToolSchema } from '@mazi/core';
+import type { authz, Goal, guard, PermissionLevel, ToolSchema } from '@mazi/core';
 import type { AgentRoleRegistry } from '../agent/roles.js';
 import type { SkillProvider } from '../capabilities/runtime.js';
 import type { RuntimeConfig, ToolCallResult, ToolConfig } from '../config.js';
 import type { DefaultEventBus } from '../events/event-bus.js';
 import type { FaultPipeline } from '../faults/index.js';
 import type { PlanTool } from '../gts/plan-graph.js';
+import { fromAuthzApproval } from '../guard/approval-bridge.js';
+import type { GuardApprovalMemory } from '../guard/approval-memory.js';
+import { GuardGateway } from '../guard/gateway.js';
+import { createModelJudge } from '../guard/model-judge.js';
 import type { HookRunner } from '../hooks/index.js';
-import { permissionForTool, RuntimeToolGateway } from '../tool-gateway/permission.js';
-import { RuntimePolicyAuditSink } from '../tool-gateway/policy-audit.js';
+import { permissionForTool } from '../tool-gateway/permission.js';
 import type { RuntimeToolRegistry } from '../tool-gateway/registry.js';
 import type { ProjectWikiService, WikiService } from '../wiki/index.js';
 import { researchPlanToolConfig } from './research-plan.js';
@@ -36,6 +39,11 @@ export interface ToolPlaneDeps {
     bus: DefaultEventBus;
     approvalStore: authz.ApprovalStore;
     commandPolicy: authz.CommandPolicy;
+    /** 单模式权限层：配置快照 + 会话审批记忆 + 模型解析入口。 */
+    guardConfig: guard.GuardConfig;
+    guardConfigDigest: string;
+    guardApprovalMemory: GuardApprovalMemory;
+    modelResolver: import('./model-resolver.js').ModelResolver;
     projectWiki?: ProjectWikiService | (() => ProjectWikiService | undefined);
     /** wiki 服务；传函数时延迟解析。 */
     wiki: WikiService | (() => WikiService);
@@ -150,19 +158,29 @@ export class ToolPlane {
             );
         }
         const approvalSeam = deps.getApprovalSeam();
-        const gateway = new RuntimeToolGateway({
-            rootGoalId: input.rootGoalId,
-            goalId: input.goalId,
-            taskId: input.goalId,
-            level: input.level,
+        const judge = createModelJudge({
+            resolver: deps.modelResolver,
+            ...(deps.guardConfig.judge.model !== undefined
+                ? { ref: deps.guardConfig.judge.model }
+                : {}),
+            timeoutMs: deps.guardConfig.judge.timeoutMs,
+        });
+        const gateway = new GuardGateway({
+            config: deps.guardConfig,
+            configDigest: deps.guardConfigDigest,
             tools: merged,
-            execute: (tool, args, ctx) => deps.execute(tool, args, ctx, skillReadRoots),
             ...(deps.workspaceRoot !== undefined ? { workspaceRoot: deps.workspaceRoot } : {}),
-            audit: new RuntimePolicyAuditSink({ emit: (event) => deps.bus.emit(event) }),
-            ...(approvalSeam !== undefined ? { approval: approvalSeam } : {}),
-            approvalStore: deps.approvalStore,
+            identifiers: {
+                rootGoalId: input.rootGoalId,
+                goalId: input.goalId,
+                taskId: input.goalId,
+            },
             ...(input.sessionId !== undefined ? { sessionId: input.sessionId } : {}),
-            commandPolicy: deps.commandPolicy,
+            ...(judge !== undefined ? { judge } : {}),
+            ...(approvalSeam !== undefined ? { approval: fromAuthzApproval(approvalSeam) } : {}),
+            approvalMemory: deps.guardApprovalMemory,
+            emit: (event) => deps.bus.emit(event),
+            execute: (tool, args, ctx) => deps.execute(tool, args, ctx, skillReadRoots),
         });
         const visible = new Set(gateway.visibleToolNames());
         const configured = deps.config.goal?.allowedTools;

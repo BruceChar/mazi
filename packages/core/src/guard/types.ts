@@ -16,6 +16,7 @@ export type GuardVerdict = 'allow' | 'ask' | 'deny';
 export type GuardBasis =
     | 'config-allow'
     | 'config-deny'
+    | 'config-ask'
     | 'judge'
     | 'human'
     | 'fail-closed'

@@ -13,6 +13,8 @@ import { StepEventEmitter } from '../../events/step-events.js';
 import { DefaultFaultPipeline } from '../../faults/index.js';
 import type { PlannedTask, PlanTool } from '../../gts/plan-graph.js';
 import type { TaskPlannerHistoryEntry } from '../../gts/task-planner.js';
+import { GuardApprovalMemory } from '../../guard/approval-memory.js';
+import { loadGuardConfig } from '../../guard/config.js';
 import { HookRunner, SessionLifecycle } from '../../hooks/index.js';
 import { RuntimeKernel } from '../../kernel/index.js';
 import { RuntimePorts } from '../../kernel/ports.js';
@@ -116,6 +118,9 @@ export const ASSEMBLY_MODULES: readonly AssemblyModule[] = [
             'assembly.workspaceRoot',
             'assembly.commandPolicy',
             'assembly.approvalStore',
+            'assembly.guardConfig',
+            'assembly.guardConfigDigest',
+            'assembly.guardApprovalMemory',
             'assembly.maxReplans',
             'assembly.taskPlanningByDefault',
             'assembly.ports',
@@ -157,6 +162,16 @@ export const ASSEMBLY_MODULES: readonly AssemblyModule[] = [
             });
             configureTokenizer(deps.config.tokenizerEncoding);
             ctx.assembly.workspaceRoot = deps.options.workspaceRoot;
+            const guardLoaded = loadGuardConfig({
+                home: maziHome(),
+                ...(ctx.assembly.workspaceRoot !== undefined
+                    ? { workspaceRoot: ctx.assembly.workspaceRoot }
+                    : {}),
+                file: maziPaths().guardConfigFile,
+            });
+            ctx.assembly.guardConfig = guardLoaded.config;
+            ctx.assembly.guardConfigDigest = guardLoaded.digest;
+            ctx.assembly.guardApprovalMemory = new GuardApprovalMemory();
             ctx.assembly.ports.set('taskPlanner', deps.options.taskPlanner);
             ctx.assembly.taskPlanningByDefault =
                 deps.options.taskPlanning === true || deps.options.taskPlanner !== undefined;
@@ -335,6 +350,10 @@ export const ASSEMBLY_MODULES: readonly AssemblyModule[] = [
                 bus: ctx.observability.bus,
                 approvalStore: ctx.assembly.approvalStore,
                 commandPolicy: ctx.assembly.commandPolicy,
+                guardConfig: ctx.assembly.guardConfig,
+                guardConfigDigest: ctx.assembly.guardConfigDigest,
+                guardApprovalMemory: ctx.assembly.guardApprovalMemory,
+                modelResolver: ctx.intelligence.resolver,
                 ...(ctx.memory.projectWiki !== undefined
                     ? { projectWiki: ctx.memory.projectWiki }
                     : {}),

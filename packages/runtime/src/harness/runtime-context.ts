@@ -1,4 +1,4 @@
-import type { authz } from '@mazi/core';
+import type { authz, guard } from '@mazi/core';
 import type { DelegationStack } from '../agent/stack.js';
 import type { SuperAgent } from '../agent/super-agent.js';
 import type { AnalysisStack } from '../analysis/stack.js';
@@ -7,6 +7,7 @@ import type { EffectStore } from '../effects/effect-store.js';
 import type { DefaultEventBus } from '../events/event-bus.js';
 import type { StepEventEmitter } from '../events/step-events.js';
 import type { FaultPipeline } from '../faults/index.js';
+import type { GuardApprovalMemory } from '../guard/approval-memory.js';
 import type { HookRunner, SessionLifecycle } from '../hooks/index.js';
 import type { RuntimeKernel } from '../kernel/index.js';
 import type { RuntimePorts } from '../kernel/ports.js';
@@ -85,6 +86,10 @@ export interface AssemblyPlane {
     workspaceRoot?: string;
     commandPolicy: authz.CommandPolicy;
     approvalStore: authz.ApprovalStore;
+    /** 单模式权限层的唯一配置快照。 */
+    guardConfig: guard.GuardConfig;
+    guardConfigDigest: string;
+    guardApprovalMemory: GuardApprovalMemory;
     promptPacks: PromptPackRegistry;
     kernel: RuntimeKernel;
     ports: RuntimePorts;
