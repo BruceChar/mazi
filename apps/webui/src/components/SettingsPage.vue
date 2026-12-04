@@ -146,8 +146,8 @@ const props = defineProps({
     apiKeyMasked: { type: Object, default: () => ({}) },
     /** provider id → 实际生效的 Key 来源（configured / env / none）。 */
     apiKeySource: { type: Object, default: () => ({}) },
-    /** Auth 命令审批规则（后端 commands.json）：{ path, source, raw, schema, error }。 */
-    authCommands: { type: Object, default: null },
+    /** 单模式权限边界（后端 guard.json）：{ file, digest, config }。 */
+    guardConfig: { type: Object, default: null },
 });
 const emit = defineEmits([
     'update:theme',
@@ -159,11 +159,11 @@ const emit = defineEmits([
     'save-pricing-source',
     'refresh-pricing',
     'save-api-key',
-    'load-auth-commands',
-    'save-auth-commands',
+    'load-guard-config',
+    'save-guard-config',
 ]);
 
-/** Auth 命令审批规则：草稿 + 自说明（_doc）解析。 */
+/** 权限边界：JSON 草稿。 */
 const authDraft = ref('');
 const authParsed = computed(() => {
     try {
@@ -173,24 +173,17 @@ const authParsed = computed(() => {
         return null;
     }
 });
-const authDoc = computed(() => {
-    // 优先后端返回的 doc（旧配置文件缺少 _doc 时也能显示说明）。
-    const fromApi = props.authCommands?.doc;
-    const doc = fromApi && typeof fromApi === 'object' ? fromApi : authParsed.value?._doc;
-    if (!doc || typeof doc !== 'object') return [];
-    return Object.entries(doc).map(([key, text]) => ({ key, text: String(text) }));
-});
 watch(
-    () => props.authCommands,
+    () => props.guardConfig,
     (value) => {
-        authDraft.value = value?.raw ?? '';
+        authDraft.value = value?.config ? JSON.stringify(value.config, null, 2) : '';
     },
     { immediate: true },
 );
 watch(
     () => props.activeTab,
     (tab) => {
-        if (tab === 'general') emit('load-auth-commands');
+        if (tab === 'auth') emit('load-guard-config');
     },
     { immediate: true },
 );
@@ -461,21 +454,20 @@ watch(
         </template>
 
 
-        <!-- Auth：命令审批规则（系统级治理配置，从 General 拆出独立分类） -->
+        <!-- Auth：单模式权限边界（guard.json；只能加严，不能关掉硬约束） -->
         <template v-else-if="activeTab === 'auth'">
             <h1 class="settings-title">Auth</h1>
-            <p class="settings-subtitle">命令审批规则：哪些 shell 命令只读放宽、哪些永远逐次审批。</p>
+            <p class="settings-subtitle">
+                底线边界：可读写目录根、出站域名白名单、命令禁用清单。灰区由模型判定，拿不准交人工。
+            </p>
             <div class="settings-group">
-                <div class="settings-group-title">Auth · 命令审批规则</div>
+                <div class="settings-group-title">Auth · guard.json</div>
                 <div class="setting-item setting-item-column">
                     <div class="setting-info">
-                        <div class="setting-name">commands.json</div>
+                        <div class="setting-name">边界配置</div>
+                        <div class="setting-desc">路径：{{ guardConfig?.file || '—' }}</div>
                         <div class="setting-desc">
-                            路径：{{ authCommands?.path || '—' }}
-                            <template v-if="authCommands?.error"> · {{ authCommands.error }}</template>
-                        </div>
-                        <div class="setting-desc">
-                            数组字段整段替换默认；subcommands 只有列出的子命令算只读，git/docker 等未知子命令仍逐次审批；包管理器 test/build/run 按工作区写常态执行。
+                            指纹：{{ guardConfig?.digest || '—' }}（决策记录引用该指纹，可回溯当时边界）
                         </div>
                     </div>
                     <textarea
@@ -483,21 +475,16 @@ watch(
                         :class="{ invalid: !authParsed }"
                         v-model="authDraft"
                         spellcheck="false"
-                        rows="14"
+                        rows="16"
                     ></textarea>
-                    <div v-if="authDoc.length" class="auth-doc">
-                        <div v-for="entry in authDoc" :key="entry.key" class="auth-doc-row">
-                            <code>{{ entry.key }}</code><span>{{ entry.text }}</span>
-                        </div>
-                    </div>
                     <div class="setting-actions">
-                        <button class="setting-sync" @click="emit('load-auth-commands')">重新加载</button>
+                        <button class="setting-sync" @click="emit('load-guard-config')">重新加载</button>
                         <button
                             class="setting-sync primary"
                             :disabled="!authParsed"
-                            @click="emit('save-auth-commands', authDraft)"
+                            @click="emit('save-guard-config', authDraft)"
                         >
-                            保存并生效
+                            校验并保存
                         </button>
                     </div>
                 </div>

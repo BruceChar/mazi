@@ -6,7 +6,7 @@
  * 本文件是纯契约 + 纯函数，无 IO、无时间副作用。
  */
 
-import type { PermissionLevel } from './authz/permissions.js';
+import type { PermissionLevel } from './permissions.js';
 
 /** 自变量类型（闭集）。 */
 export type ExperimentVariableKind =

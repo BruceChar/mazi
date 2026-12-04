@@ -75,24 +75,6 @@ export {
     type TocRecord,
     type TocStore,
 } from './analysis/toc-store.js';
-export type {
-    AuthPolicyLoadResult,
-    CommandPolicyValidation,
-} from './auth/command-policy.js';
-export {
-    AUTH_COMMAND_POLICY_FILE,
-    AUTH_COMMAND_POLICY_SCHEMA,
-    AUTH_COMMAND_POLICY_SCHEMA_FILE,
-    AUTH_COMMAND_POLICY_VERSION,
-    COMMAND_POLICY_DOC,
-    DEFAULT_COMMAND_POLICY,
-    loadCommandPolicy,
-    mergeCommandPolicy,
-    parseCommandPolicy,
-    renderDefaultCommandPolicy,
-    validateCommandPolicy,
-    writeDefaultCommandPolicy,
-} from './auth/command-policy.js';
 // 能力包（Skill）管理：注册表 / 意图解析 / 激活卸载 / 记忆命名空间（docs/能力包规范.md）
 export * from './capabilities/index.js';
 export type {
@@ -223,7 +205,6 @@ export {
     SECRET_REF_FIELD,
     SecretRedactionUnavailableError,
     type SecretRedactor,
-    secretServiceRedactor,
     serializeSecretRef,
 } from './harness/index.js';
 // 控制面（钩子；设计 docs/runtime/AHF_RUNTIME_KERNEL_AND_HOOKS.md §4）
@@ -340,8 +321,6 @@ export type {
     PendingApproval,
 } from './tool-gateway/approval.js';
 export { ApprovalBroker, DEFAULT_APPROVAL_TTL_MS } from './tool-gateway/approval.js';
-export { RuntimeToolGateway } from './tool-gateway/permission.js';
-export { RuntimePolicyAuditSink } from './tool-gateway/policy-audit.js';
 // 启动期可执行路径兜底（内置 CLI 工具按名字 execFile，见 docs/runtime/AHF_RUNTIME_CLI_TOOLS.md §6）
 export {
     augmentedExecutablePath,

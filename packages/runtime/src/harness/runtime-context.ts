@@ -1,4 +1,4 @@
-import type { authz, guard } from '@mazi/core';
+import type { guard } from '@mazi/core';
 import type { DelegationStack } from '../agent/stack.js';
 import type { SuperAgent } from '../agent/super-agent.js';
 import type { AnalysisStack } from '../analysis/stack.js';
@@ -84,8 +84,6 @@ export interface MemoryPlane {
 export interface AssemblyPlane {
     config: RuntimeConfig;
     workspaceRoot?: string;
-    commandPolicy: authz.CommandPolicy;
-    approvalStore: authz.ApprovalStore;
     /** 单模式权限层的唯一配置快照。 */
     guardConfig: guard.GuardConfig;
     guardConfigDigest: string;

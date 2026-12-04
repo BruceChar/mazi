@@ -466,36 +466,33 @@ export async function loadConfig(): Promise<void> {
     refreshSessionPermission();
 }
 
-/** Auth 命令审批规则（Settings → General；后端 commands.json）。 */
-export interface AuthCommandPolicyState {
-    path: string;
-    source: 'file' | 'default';
-    raw: string;
-    schema?: Record<string, unknown>;
-    /** 字段说明（后端始终返回，旧配置也能显示）。 */
-    doc?: Record<string, string>;
-    error?: string;
+/** 单模式权限边界（Settings → Auth；后端 guard.json）。 */
+export interface GuardConfigState {
+    file: string;
+    digest: string;
+    config: Record<string, unknown>;
 }
 
-export const authCommands = ref<AuthCommandPolicyState | null>(null);
+export const guardConfig = ref<GuardConfigState | null>(null);
 
-/** 加载命令审批规则（路径 + 原始 JSON + schema）。 */
-export async function loadAuthCommands(): Promise<void> {
+/** 加载边界配置（文件路径 + 指纹 + 结构化配置）。 */
+export async function loadGuardConfig(): Promise<void> {
     try {
-        authCommands.value = await api('/api/config/auth-commands');
+        guardConfig.value = await api('/api/guard/config');
         ui.err = null;
     } catch (error) {
         ui.err = String(error);
     }
 }
 
-/** 保存命令审批规则（严格校验；失败保留草稿并提示）。返回是否成功。 */
-export async function saveAuthCommands(raw: string): Promise<boolean> {
+/** 保存边界配置（客户端解析 JSON，后端校验；失败保留草稿）。 */
+export async function saveGuardConfig(raw: string): Promise<boolean> {
     try {
-        authCommands.value = await api('/api/config/auth-commands', {
-            method: 'POST',
+        const parsed = JSON.parse(raw);
+        guardConfig.value = await api('/api/guard/config', {
+            method: 'PUT',
             headers: { 'content-type': 'application/json' },
-            body: JSON.stringify({ raw }),
+            body: JSON.stringify({ config: parsed }),
         });
         ui.err = null;
         return true;

@@ -4,7 +4,8 @@
  */
 
 import { createHash } from 'node:crypto';
-import { authz, type HarnessEvent } from '@mazi/core';
+import type { HarnessEvent } from '@mazi/core';
+import { stableStringify } from '@mazi/core';
 import type { LongTermMemory } from './long-term.js';
 import type { MemoryManager } from './memory.js';
 import type { MemoryItem, MemoryStore } from './store.js';
@@ -33,7 +34,7 @@ function checksum(
     auditTrails?: readonly AuditTrailBundle[],
 ): string {
     return createHash('sha256')
-        .update(authz.stableStringify({ records, auditTrails: auditTrails ?? [] }))
+        .update(stableStringify({ records, auditTrails: auditTrails ?? [] }))
         .digest('hex');
 }
 

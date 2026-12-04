@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { authz, type Goal } from '@mazi/core';
+import type { Goal } from '@mazi/core';
 import { AgentRoleRegistry } from '../src/agent/roles.js';
 import type { ToolCallResult } from '../src/config.js';
 import { DefaultEventBus } from '../src/events/event-bus.js';
@@ -32,8 +32,6 @@ function buildPlane(): { plane: ToolPlane; calls: string[] } {
         hooks: new HookRunner({ emit: () => {} }),
         faults: new DefaultFaultPipeline(),
         bus: new DefaultEventBus({ eventDir: mkdtempSync(join(tmpdir(), 'mazi-events-')) }),
-        approvalStore: new authz.InMemoryApprovalStore(),
-        commandPolicy: {},
         guardConfig,
         guardConfigDigest: guardConfigDigest(guardConfig),
         guardApprovalMemory: new GuardApprovalMemory(),

@@ -1,22 +1,12 @@
 <script setup>
 /**
- * PermissionAuditPanel —— 右侧栏「权限」审计面板。
+ * 权限决策面板 —— 直接展示 guard 的决策记录（intent/settled 合并后）。
  *
- * 展示当前 run（rootGoalId）的全部权限事件：用户批准 / Agent 自动放行 /
- * 策略拒绝 / 待审批 / 取消 / 撤销 / 记忆命中，保留角色、结果、工具、决策依据、
- * 作用域与上下文锚点。支持角色 / 结果 / 工具 / 关键词 / 时间范围筛选。
- * 数据来自 GET /api/permissions/audit，事件只追加、只读。
+ * 只读 GET /api/guard/decisions；每条记录带 verdict、依据、判定理由与结果摘要。
+ * 事件链只追加，面板不做任何修改。
  */
 import { computed, ref, watch } from 'vue';
 import { api } from '../api.js';
-import {
-    ACTOR_OPTIONS,
-    RESULT_OPTIONS,
-    actorLabel,
-    applyFilters,
-    resultLabel,
-    summarize,
-} from '../scripts/permission-audit.ts';
 
 const props = defineProps({
     rootGoalId: { type: String, default: '' },
@@ -26,18 +16,10 @@ const records = ref([]);
 const loading = ref(false);
 const error = ref('');
 
-const filters = ref({
-    actor: '',
-    result: '',
-    tool: '',
-    keyword: '',
-    from: '',
-    to: '',
-});
+const filters = ref({ verdict: '', tool: '', keyword: '', from: '', to: '' });
 
 function dayStart(value) {
-    if (!value) return undefined;
-    return new Date(value + 'T00:00:00').getTime();
+    return value ? new Date(value + 'T00:00:00').getTime() : undefined;
 }
 function dayEnd(value) {
     if (!value) return undefined;
@@ -46,24 +28,42 @@ function dayEnd(value) {
     return date.getTime() - 1;
 }
 
-const filtered = computed(() =>
-    applyFilters(records.value, {
-        actor: filters.value.actor || undefined,
-        result: filters.value.result || undefined,
-        tool: filters.value.tool || undefined,
-        keyword: filters.value.keyword || undefined,
-        from: dayStart(filters.value.from),
-        to: dayEnd(filters.value.to),
-    }),
-);
+const filtered = computed(() => {
+    const needle = filters.value.keyword.trim().toLowerCase();
+    const from = dayStart(filters.value.from);
+    const to = dayEnd(filters.value.to);
+    return records.value.filter((record) => {
+        if (filters.value.verdict && record.verdict !== filters.value.verdict) return false;
+        if (filters.value.tool && record.op?.tool !== filters.value.tool) return false;
+        if (from !== undefined && record.at < from) return false;
+        if (to !== undefined && record.at > to) return false;
+        if (needle) {
+            const haystack = [
+                record.op?.tool,
+                record.op?.target,
+                record.detail ?? '',
+                ...(record.judge ? [record.judge.reason] : []),
+            ]
+                .filter(Boolean)
+                .join(' ')
+                .toLowerCase();
+            if (!haystack.includes(needle)) return false;
+        }
+        return true;
+    });
+});
 
-const summary = computed(() => summarize(filtered.value));
+const summary = computed(() => {
+    const total = filtered.value.length;
+    const count = (verdict) => filtered.value.filter((r) => r.verdict === verdict).length;
+    const human = filtered.value.filter((r) => r.basis?.includes('human')).length;
+    const judge = filtered.value.filter((r) => r.basis?.includes('judge')).length;
+    return { total, allow: count('allow'), deny: count('deny'), human, judge };
+});
 
 const toolOptions = computed(() => {
     const seen = new Set();
-    for (const record of records.value) {
-        if (record.tool) seen.add(record.tool);
-    }
+    for (const record of records.value) if (record.op?.tool) seen.add(record.op.tool);
     return [...seen].sort();
 });
 
@@ -74,9 +74,8 @@ async function reload() {
     error.value = '';
     try {
         const params = new URLSearchParams();
-        // 无 rootGoalId 时后端全量回放（跨全部历史 run，用户中心全局审计）。
         if (props.rootGoalId) params.set('rootGoalId', props.rootGoalId);
-        const data = await api(`/api/permissions/audit?${params}`);
+        const data = await api(`/api/guard/decisions?${params}`);
         records.value = data.records ?? [];
     } catch (e) {
         error.value = String(e);
@@ -87,7 +86,7 @@ async function reload() {
 }
 
 function resetFilters() {
-    filters.value = { actor: '', result: '', tool: '', keyword: '', from: '', to: '' };
+    filters.value = { verdict: '', tool: '', keyword: '', from: '', to: '' };
 }
 
 function fmtTime(at) {
@@ -100,11 +99,29 @@ function fmtTime(at) {
     });
 }
 
-function resultClass(result) {
-    if (result === 'approved') return 'ok';
-    if (result === 'denied' || result === 'revoked') return 'error';
-    if (result === 'pending') return 'warn';
-    return 'info';
+function verdictClass(verdict) {
+    if (verdict === 'allow') return 'ok';
+    if (verdict === 'deny') return 'error';
+    return 'warn';
+}
+
+function verdictLabel(verdict) {
+    if (verdict === 'allow') return '放行';
+    if (verdict === 'deny') return '拒绝';
+    return '待定';
+}
+
+function basisLabel(record) {
+    const labels = {
+        'config-allow': '配置允许',
+        'config-deny': '配置禁止',
+        'config-ask': '配置要求人审',
+        judge: '模型判定',
+        human: '人工批准',
+        'fail-closed': '失败关闭',
+        'no-judge': '无判定器',
+    };
+    return (record.basis ?? []).map((item) => labels[item] ?? item).join(' · ');
 }
 
 watch(() => props.rootGoalId, reload, { immediate: true });
@@ -113,7 +130,7 @@ watch(() => props.rootGoalId, reload, { immediate: true });
 <template>
     <div class="drawer-body perm-body">
         <div class="perm-head">
-            <span class="perm-heading">权限审计</span>
+            <span class="perm-heading">权限决策</span>
             <button class="ev-toggle" :disabled="loading" @click="reload">
                 {{ loading ? '刷新中…' : '刷新' }}
             </button>
@@ -125,38 +142,31 @@ watch(() => props.rootGoalId, reload, { immediate: true });
             <div class="perm-summary">
                 <div class="perm-stat">
                     <span class="perm-stat-num">{{ summary.total }}</span>
-                    <span class="perm-stat-cap">事件</span>
+                    <span class="perm-stat-cap">调用</span>
                 </div>
                 <div class="perm-stat">
-                    <span class="perm-stat-num">{{ summary.byActor.user }}</span>
-                    <span class="perm-stat-cap">用户批准</span>
+                    <span class="perm-stat-num">{{ summary.allow }}</span>
+                    <span class="perm-stat-cap">放行</span>
                 </div>
                 <div class="perm-stat">
-                    <span class="perm-stat-num">{{ summary.byResult.auto }}</span>
-                    <span class="perm-stat-cap">Agent 放行</span>
-                </div>
-                <div class="perm-stat">
-                    <span class="perm-stat-num">{{ summary.byResult.denied }}</span>
+                    <span class="perm-stat-num">{{ summary.deny }}</span>
                     <span class="perm-stat-cap">拒绝</span>
                 </div>
                 <div class="perm-stat">
-                    <span class="perm-stat-num">{{ summary.byResult.pending }}</span>
-                    <span class="perm-stat-cap">待审批</span>
+                    <span class="perm-stat-num">{{ summary.human }}</span>
+                    <span class="perm-stat-cap">人工</span>
+                </div>
+                <div class="perm-stat">
+                    <span class="perm-stat-num">{{ summary.judge }}</span>
+                    <span class="perm-stat-cap">模型</span>
                 </div>
             </div>
 
             <div class="perm-filters">
-                <select v-model="filters.actor" class="perm-input" title="按角色筛选">
-                    <option value="">全部角色</option>
-                    <option v-for="opt in ACTOR_OPTIONS" :key="opt.value" :value="opt.value">
-                        {{ opt.label }}
-                    </option>
-                </select>
-                <select v-model="filters.result" class="perm-input" title="按结果筛选">
-                    <option value="">全部结果</option>
-                    <option v-for="opt in RESULT_OPTIONS" :key="opt.value" :value="opt.value">
-                        {{ opt.label }}
-                    </option>
+                <select v-model="filters.verdict" class="perm-input" title="按结论筛选">
+                    <option value="">全部结论</option>
+                    <option value="allow">放行</option>
+                    <option value="deny">拒绝</option>
                 </select>
                 <select v-model="filters.tool" class="perm-input" title="按工具筛选">
                     <option value="">全部工具</option>
@@ -166,33 +176,39 @@ watch(() => props.rootGoalId, reload, { immediate: true });
                     v-model="filters.keyword"
                     class="perm-input"
                     type="search"
-                    placeholder="关键词（依据/工具）"
+                    placeholder="关键词（目标/理由）"
                 />
                 <input v-model="filters.from" class="perm-input" type="date" title="起始日期" />
                 <input v-model="filters.to" class="perm-input" type="date" title="结束日期" />
                 <button class="ev-toggle" @click="resetFilters">重置</button>
             </div>
 
-            <div v-if="visible.length === 0" class="empty-hint">无匹配的权限记录</div>
+            <div v-if="visible.length === 0" class="empty-hint">无匹配的决策记录</div>
             <ul v-else class="perm-list">
-                <li v-for="record in visible" :key="record.id" class="perm-item" :class="resultClass(record.result)">
+                <li v-for="record in visible" :key="record.id" class="perm-item" :class="verdictClass(record.verdict)">
                     <div class="perm-item-row">
                         <span class="perm-time">{{ fmtTime(record.at) }}</span>
-                        <span class="perm-badge actor">{{ actorLabel(record.actor) }}</span>
-                        <span class="perm-badge" :class="resultClass(record.result)">
-                            {{ resultLabel(record.result) }}
+                        <span class="perm-badge" :class="verdictClass(record.verdict)">
+                            {{ verdictLabel(record.verdict) }}
                         </span>
-                        <span v-if="record.tool" class="perm-tool">{{ record.tool }}</span>
+                        <span class="perm-tool">{{ record.op?.tool }}</span>
+                        <span v-if="record.op?.action" class="perm-badge actor">
+                            {{ record.op.action }}
+                        </span>
                     </div>
-                    <div class="perm-basis" :title="record.basis">{{ record.basis || record.kind }}</div>
+                    <div class="perm-basis">{{ basisLabel(record) }}</div>
+                    <div v-if="record.op?.target" class="perm-basis">{{ record.op.target }}</div>
+                    <div v-if="record.detail" class="perm-meta">{{ record.detail }}</div>
+                    <div v-if="record.judge" class="perm-meta">
+                        <span>{{ record.judge.model }}</span>
+                        <span>置信 {{ record.judge.confidence }}</span>
+                        <span>风险 {{ record.judge.risk }}</span>
+                    </div>
                     <div class="perm-meta">
-                        <span v-if="record.scope">作用域 {{ record.scope }}</span>
-                        <span v-if="record.stage">阶段 {{ record.stage }}</span>
-                        <span v-if="record.effectClass">类别 {{ record.effectClass }}</span>
-                        <span v-if="record.goalId">goal {{ record.goalId }}</span>
-                        <span v-if="record.stepId">step {{ record.stepId }}</span>
-                        <span v-if="record.projectId">项目 {{ record.projectId }}</span>
-                        <span v-if="record.conversationId">会话 {{ record.conversationId }}</span>
+                        <span v-if="record.outcome">状态 {{ record.outcome.status }}</span>
+                        <span v-if="record.human">人工 {{ record.human.decision }}</span>
+                        <span v-if="record.correlation?.goalId">goal {{ record.correlation.goalId }}</span>
+                        <span v-if="record.config?.digest">config {{ record.config.digest.slice(0, 8) }}</span>
                     </div>
                 </li>
             </ul>

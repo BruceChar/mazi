@@ -1,5 +1,5 @@
-import type { FastifyPluginAsync, FastifyReply, FastifyRequest } from 'fastify';
 import type { VoiceTranscribeRequest } from '@mazi/libs';
+import type { FastifyPluginAsync, FastifyReply, FastifyRequest } from 'fastify';
 import Logger from '../../common/log.js';
 import { SenseVoiceService, VoiceTranscribeError } from './service.js';
 import type { SenseVoiceHost, SenseVoiceModelStore } from './types.js';

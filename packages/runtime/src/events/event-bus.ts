@@ -8,7 +8,10 @@ import type {
     HarnessEventType,
     Unsubscribe,
 } from '@mazi/core';
-import { authz, ulid } from '@mazi/core';
+import { stableStringify, ulid } from '@mazi/core';
+
+const AUDIT_GENESIS = 'genesis';
+
 import { defaultEventDbPath } from '../paths.js';
 import { shouldPersist, slimForStore } from './persist-policy.js';
 import { SqliteEventStore } from './sqlite-event-store.js';
@@ -275,7 +278,7 @@ export class DefaultEventBus implements EventBus {
     /** Verify the per-root hash chain without trusting the writer. */
     verifyChain(rootGoalId: string): ChainVerification {
         const events = this.replay(rootGoalId);
-        let previous = authz.AUDIT_GENESIS;
+        let previous = AUDIT_GENESIS;
         let seq = 0;
         let verified = 0;
         let legacy = 0;
@@ -337,7 +340,7 @@ export class DefaultEventBus implements EventBus {
         const cached = this.chainHeads.get(rootGoalId);
         if (cached !== undefined) return cached;
         const head = this.store.chainHead(rootGoalId);
-        const state = { seq: head.seq, hash: head.hash ?? authz.AUDIT_GENESIS };
+        const state = { seq: head.seq, hash: head.hash ?? AUDIT_GENESIS };
         this.chainHeads.set(rootGoalId, state);
         return state;
     }
@@ -356,7 +359,7 @@ export class DefaultEventBus implements EventBus {
 
 function hashEvent(event: HarnessEvent): string {
     const unsigned = JSON.parse(JSON.stringify({ ...event, hash: undefined })) as HarnessEvent;
-    return createHash('sha256').update(authz.stableStringify(unsigned)).digest('hex');
+    return createHash('sha256').update(stableStringify(unsigned)).digest('hex');
 }
 
 /** 控制台 sink：由上层在 Flag console.sink=true 时订阅；不影响文件落盘 */

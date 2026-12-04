@@ -2,22 +2,30 @@
  * ContextManager — Task 级上下文状态与组装。
  *
  * 职责：持有 system prompt / 前置消息 / 工具 schema 与动态轮次消息，动态组合多来源
- * 贡献，内聚跨轮上下文计量基线，并在敏感内容进入 context 前断流为 authz voucher。
+ * 贡献，内聚跨轮上下文计量基线，并在敏感内容进入 context 前断流为不透明句柄。
  * 本版不实现自动压缩，只暴露 shouldCompact 决策点。
  */
 
 import { createHash } from 'node:crypto';
-import type { authz, LLMMessage, RuntimeContextBreakdown, ToolSchema } from '@mazi/core';
+import type { LLMMessage, RuntimeContextBreakdown, ToolSchema } from '@mazi/core';
 import { estimateTokens } from '../token-estimator.js';
 import { measureContext } from './context-measure.js';
+
+/** 策展属性：只保留不缩小搜索空间的字段，不含原文。 */
+export interface SecretAttributes {
+    kind?: string;
+    prefixClass?: string;
+    lengthBucket?: string;
+    validity?: string;
+}
 
 /** 敏感内容的 voucher：不透明句柄 + 策展属性，原文不进入 context。 */
 export interface ContextSecretRef {
     handle: string;
-    attributes: authz.SecretAttributes;
+    attributes: SecretAttributes;
 }
 
-/** 原文到 voucher 的断流端口（V3 机制二）；由 authz SecretService 适配。 */
+/** 原文到 voucher 的断流端口；实现必须保证 handle 不可逆。 */
 export interface SecretRedactor {
     redact(value: string): ContextSecretRef;
 }
@@ -114,27 +122,11 @@ export function parseSecretRef(value: string): ContextSecretRef | undefined {
             handle,
             attributes: (attributes !== null && typeof attributes === 'object'
                 ? attributes
-                : {}) as authz.SecretAttributes,
+                : {}) as SecretAttributes,
         };
     } catch {
         return undefined;
     }
-}
-
-/**
- * 把 authz SecretService 适配为 SecretRedactor。refId / purpose / allowedSinks 由
- * 调用方按观察值给出，保证每次断流绑定到具体用途。
- */
-export function secretServiceRedactor(
-    service: authz.SecretService,
-    specOf: (value: string) => Omit<authz.SeverInput, 'value'>,
-): SecretRedactor {
-    return {
-        redact: (value) => {
-            const severed = service.sever({ ...specOf(value), value });
-            return { handle: severed.handle, attributes: severed.attributes };
-        },
-    };
 }
 
 interface ContributionSnapshot {

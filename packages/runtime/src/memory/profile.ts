@@ -8,9 +8,7 @@
 import type { MemoryItem } from './store.js';
 
 const PREFERENCE_LABELS = ['称呼', '代码风格', '回答风格', '偏好工具'] as const;
-const LABEL_RANK = new Map<string, number>(
-    PREFERENCE_LABELS.map((label, index) => [label, index]),
-);
+const LABEL_RANK = new Map<string, number>(PREFERENCE_LABELS.map((label, index) => [label, index]));
 const MAX_ITEMS = 8;
 const MAX_CONTENT_CODE_POINTS = 240;
 
@@ -70,9 +68,7 @@ function dedupKey(text: string): string {
     return text.trim().replace(/\s+/gu, ' ');
 }
 
-export function projectSessionProfile(
-    items: readonly MemoryItem[],
-): SessionProfile {
+export function projectSessionProfile(items: readonly MemoryItem[]): SessionProfile {
     const byText = new Map<string, Candidate>();
     for (const item of items) {
         const candidate = profileCandidate(item);

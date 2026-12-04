@@ -185,7 +185,10 @@ export class AgentController {
     /** 更新角色：只覆盖请求里出现的字段，未传字段保持原值。 */
     @Put('roles/:id')
     updateRole(@Param('id') roleId: string, @Body() body: Record<string, unknown>) {
-        const current = this.runtime.harness().agentRoles().find((item) => item.roleId === roleId);
+        const current = this.runtime
+            .harness()
+            .agentRoles()
+            .find((item) => item.roleId === roleId);
         if (current === undefined) throw new ApiError(404, 'Agent role 不存在');
         const label = typeof body.label === 'string' ? body.label.trim() : current.label;
         if (!label) throw new ApiError(400, 'label 必填');

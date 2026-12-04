@@ -1,10 +1,8 @@
-import type { Goal } from '@mazi/core';
-import { authz } from '@mazi/core';
+import type { Goal, guard } from '@mazi/core';
 import type { GoalTreeSnapshot } from '@mazi/libs';
 import { SuperAgent } from '../../agent/index.js';
 import { DelegationStack } from '../../agent/stack.js';
 import { AnalysisStack } from '../../analysis/stack.js';
-import { loadCommandPolicy } from '../../auth/command-policy.js';
 import type { SkillProvider } from '../../capabilities/runtime.js';
 import type { RuntimeConfig, ToolCallResult, ToolConfig } from '../../config.js';
 import { emitFault } from '../../events/emitters.js';
@@ -116,8 +114,6 @@ export const ASSEMBLY_MODULES: readonly AssemblyModule[] = [
         owned: [
             'assembly.config',
             'assembly.workspaceRoot',
-            'assembly.commandPolicy',
-            'assembly.approvalStore',
             'assembly.guardConfig',
             'assembly.guardConfigDigest',
             'assembly.guardApprovalMemory',
@@ -142,12 +138,8 @@ export const ASSEMBLY_MODULES: readonly AssemblyModule[] = [
             ctx.session.intake = new SessionIntake();
             ctx.session.running = new Map<string, AbortController>();
             ctx.assembly.ports = new RuntimePorts();
-            ctx.assembly.approvalStore = new authz.InMemoryApprovalStore();
             ctx.assembly.maxReplans = 2;
             ctx.assembly.config = deps.config;
-            ctx.assembly.commandPolicy = loadCommandPolicy(
-                deps.config.authCommandPolicyFile ?? maziPaths().authCommandPolicyFile,
-            ).policy;
             ctx.tools.registry = new RuntimeToolRegistry([
                 ...BUILTIN_TOOL_PRESET,
                 ...deps.config.tools,
@@ -348,8 +340,6 @@ export const ASSEMBLY_MODULES: readonly AssemblyModule[] = [
                 hooks: ctx.observability.hookRunner,
                 faults: ctx.observability.faultPipeline,
                 bus: ctx.observability.bus,
-                approvalStore: ctx.assembly.approvalStore,
-                commandPolicy: ctx.assembly.commandPolicy,
                 guardConfig: ctx.assembly.guardConfig,
                 guardConfigDigest: ctx.assembly.guardConfigDigest,
                 guardApprovalMemory: ctx.assembly.guardApprovalMemory,
@@ -360,7 +350,8 @@ export const ASSEMBLY_MODULES: readonly AssemblyModule[] = [
                 wiki: ctx.memory.wiki,
                 delegationRoles: () => ctx.delegation?.roles,
                 getSkillProvider: () => ctx.assembly.ports.get<SkillProvider>('skillProvider'),
-                getApprovalSeam: () => ctx.assembly.ports.get<authz.ApprovalSeam>('approvalSeam'),
+                getApprovalSeam: () =>
+                    ctx.assembly.ports.get<guard.GuardApprovalPort>('approvalSeam'),
                 execute: (tool, args, ctx, roots) => host.executeEffectful(tool, args, ctx, roots),
                 delegate: (input) =>
                     host.delegateAgents(

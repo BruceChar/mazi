@@ -1,6 +1,6 @@
 import {
-    VOICE_PROTOCOL_VERSION,
     VOICE_DEFAULT_LIMITS,
+    VOICE_PROTOCOL_VERSION,
     type VoiceCapabilities,
     type VoiceErrorCode,
     type VoiceLimits,
@@ -9,11 +9,7 @@ import {
     type VoiceTranscribeResponse,
 } from '@mazi/libs';
 import Logger from '../../common/log.js';
-import type {
-    SenseVoiceHost,
-    SenseVoiceModelStore,
-    SenseVoiceTranscribeResult,
-} from './types.js';
+import type { SenseVoiceHost, SenseVoiceModelStore, SenseVoiceTranscribeResult } from './types.js';
 
 /** 5 分钟 16kHz mono PCM ≈ 9.6MB，base64 后约 12.8MB。 */
 export const VOICE_MAX_AUDIO_BYTES = 16 * 1024 * 1024;

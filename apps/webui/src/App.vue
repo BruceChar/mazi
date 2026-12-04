@@ -50,9 +50,9 @@ import {
     loadExperiments,
     loadConfig,
     loadConversations,
-    authCommands,
-    loadAuthCommands,
-    saveAuthCommands,
+    guardConfig,
+    loadGuardConfig,
+    saveGuardConfig,
     loadWorkspace,
     freeChatWorkspace,
     pickFreeChatWorkspace,
@@ -869,7 +869,7 @@ async function onFeedbackSubmit({ rating, content }) {
 
 function openSettings() {
     ui.view = 'system-settings';
-    void loadAuthCommands();
+    void loadGuardConfig();
 }
 
 /** Lab 整页：首次进入拉一次历史实验列表，左栏与主区共享选中态。 */
@@ -1141,10 +1141,10 @@ onBeforeUnmount(() => {
                     :pricing-sync-state="cfg?.pricingSyncState || {}"
                     :api-key-masked="cfg?.apiKeyMasked || {}"
                     :api-key-source="cfg?.apiKeySource || {}"
-                    :auth-commands="authCommands"
+                    :guard-config="guardConfig"
                     @save-api-key="onSaveApiKey"
-                    @load-auth-commands="loadAuthCommands"
-                    @save-auth-commands="saveAuthCommands"
+                    @load-guard-config="loadGuardConfig"
+                    @save-guard-config="saveGuardConfig"
                     @update:theme="setTheme"
                     @update:selected-model="setSelectedModel"
                     @update:reasoning-level="setReasoningLevel"

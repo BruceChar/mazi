@@ -36,7 +36,7 @@ import {
     routerReasonGroups,
 } from '../scripts/contract-view.ts';
 import { renderMarkdown } from '../scripts/markdown.ts';
-import { scopeRootGoalId } from '../scripts/permission-audit.ts';
+import { scopeRootGoalId } from '../scripts/permission-scope.ts';
 import { buildRunFailureView } from '../scripts/run-failure.ts';
 import { buildTraceBoard, filterTraceRuns } from '../scripts/trace.ts';
 import {

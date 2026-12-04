@@ -23,16 +23,11 @@ function approvalRequest(rootGoalId: string, invocationId: string) {
     return {
         invocationId,
         tool: 'shell.run',
-        capability: 'fs.exec',
-        identifiers: { rootGoalId, goalId: rootGoalId, taskId: 't', stepId: 's' },
-        echo: {
-            invocationId,
-            tool: 'shell.run',
-            effectClass: 'fs.exec',
-            dataflowSources: [],
-            taintProvenance: [],
-        },
+        action: 'exec' as const,
+        target: 'pnpm build',
+        summary: 'shell.run · exec · pnpm build',
         allowedScopes: ['once', 'session'] as const,
+        correlation: { rootGoalId, goalId: rootGoalId, stepId: 's' },
     };
 }
 
@@ -82,7 +77,7 @@ describe('用户行为指令记录（UB-C）', () => {
             timeoutMs: 60_000,
             now: () => clock,
         });
-        const pending = broker.decide(approvalRequest('rg', 'inv-1'));
+        const pending = broker.request(approvalRequest('rg', 'inv-1'));
         clock = 2500;
         broker.settle('inv-1', { decision: 'granted', scope: 'session' });
         await pending;
@@ -109,7 +104,7 @@ describe('用户行为指令记录（UB-C）', () => {
             timeoutMs: 60_000,
             now: () => 10,
         });
-        const pending = broker.decide(approvalRequest('rg', 'inv-r'));
+        const pending = broker.request(approvalRequest('rg', 'inv-r'));
         broker.settle('inv-r', { decision: 'rejected', reason: 'no' });
         await pending;
         await drain();
@@ -125,7 +120,7 @@ describe('用户行为指令记录（UB-C）', () => {
             },
             timeoutMs: 5,
         });
-        await broker2.decide(approvalRequest('rg2', 'inv-t'));
+        await broker2.request(approvalRequest('rg2', 'inv-t'));
         await drain();
         expect((await store2.list('rg2')).map((b) => b.type)).toEqual(['approval']);
     });
@@ -153,7 +148,7 @@ describe('用户行为指令记录（UB-C）', () => {
                 content: '太啰嗦',
                 timestamp: 1,
             });
-            const pending = broker.decide(approvalRequest(created.rootGoalId, 'inv-x'));
+            const pending = broker.request(approvalRequest(created.rootGoalId, 'inv-x'));
             broker.settle('inv-x', { decision: 'granted', scope: 'once' });
             await pending;
             await drain();

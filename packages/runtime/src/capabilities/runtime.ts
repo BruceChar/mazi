@@ -47,10 +47,7 @@ export class FileSkillMountStore implements SkillMountStore {
         }
     }
 
-    async write(
-        mounted: readonly string[],
-        disabledBuiltins?: readonly string[],
-    ): Promise<void> {
+    async write(mounted: readonly string[], disabledBuiltins?: readonly string[]): Promise<void> {
         mkdirSync(dirname(this.file), { recursive: true });
         const disabled =
             disabledBuiltins === undefined ? await this.readDisabledBuiltinIds() : disabledBuiltins;
@@ -87,10 +84,7 @@ export class MemorySkillMountStore implements SkillMountStore {
         return [...this.disabledBuiltins];
     }
 
-    async write(
-        mounted: readonly string[],
-        disabledBuiltins?: readonly string[],
-    ): Promise<void> {
+    async write(mounted: readonly string[], disabledBuiltins?: readonly string[]): Promise<void> {
         this.mounted = [...mounted];
         if (disabledBuiltins !== undefined) this.disabledBuiltins = [...disabledBuiltins];
     }

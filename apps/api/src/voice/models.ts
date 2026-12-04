@@ -34,7 +34,8 @@ export const VOICE_MODELS: readonly VoiceModelDefinition[] = [
     {
         id: 'sherpa-streaming-small-bilingual-zh-en',
         name: '中英混合流式模型（旧版，已安装优先使用）',
-        description: 'sherpa-onnx streaming zipformer small bilingual zh-en；本机已有安装时直接使用。',
+        description:
+            'sherpa-onnx streaming zipformer small bilingual zh-en；本机已有安装时直接使用。',
         languages: ['zh', 'en'],
         sizeBytes: 458_187_351,
         license: 'Apache-2.0',
@@ -51,7 +52,8 @@ export const VOICE_MODELS: readonly VoiceModelDefinition[] = [
     {
         id: 'sherpa-streaming-zipformer-zh-14m-mobile',
         name: '中文流式模型（轻量）',
-        description: 'sherpa-onnx streaming zipformer zh 14M mobile，中文实时识别，适合首次自动安装。',
+        description:
+            'sherpa-onnx streaming zipformer zh 14M mobile，中文实时识别，适合首次自动安装。',
         languages: ['zh'],
         sizeBytes: 54_344_380,
         license: 'Apache-2.0',

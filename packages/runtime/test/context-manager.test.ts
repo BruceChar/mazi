@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
 import type { LLMMessage } from '@mazi/core';
-import { authz } from '@mazi/core';
 
 import {
     ContextManager,
@@ -194,29 +193,6 @@ describe('ContextManager secret severance', () => {
         ).toThrow(SecretRedactionUnavailableError);
     });
 
-    it('adapts authz SecretService into a redactor', () => {
-        const service = new authz.SecretService({
-            sign: (_payload, material) => 'sig:' + material.length,
-        });
-        const redactor = secretServiceRedactor(service, () => ({
-            refId: 'ref-1',
-            allowedSinks: ['net.send'],
-            purpose: {
-                service: 's3',
-                actions: ['GetObject'],
-                resourcePattern: 'arn:aws:s3:::bucket/*',
-            },
-        }));
-        const manager = new ContextManager({ redactor });
-        manager.appendToolResults([
-            { callId: 'c', output: 'AKIAEXAMPLE', sensitivity: 'secret' },
-        ]);
-        const tool = manager.messages()[0];
-        if (tool?.role !== 'tool') throw new Error('expected tool message');
-        const ref = parseSecretRef(tool.results[0]?.output as string);
-        expect(ref?.handle).toBe('secretref:ref-1');
-        expect(tool.results[0]?.output).not.toContain('AKIAEXAMPLE');
-    });
 });
 
 describe('ContextManager tool observation status', () => {

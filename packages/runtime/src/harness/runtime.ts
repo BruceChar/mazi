@@ -2,9 +2,9 @@ import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 
 import type {
-    authz,
     EventBus,
     Goal,
+    guard,
     NegotiationAnswer,
     PermissionLevel,
     Step,
@@ -263,7 +263,7 @@ export class HarnessRuntime {
     }
 
     /** 接入人审审批 seam；缺省时运行时网关回退到 ceiling 常设授权。 */
-    setApprovalSeam(seam: authz.ApprovalSeam): void {
+    setApprovalSeam(seam: guard.GuardApprovalPort): void {
         this.ctx.assembly.ports.set('approvalSeam', seam);
     }
 

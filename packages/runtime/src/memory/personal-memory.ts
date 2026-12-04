@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { authz, ulid } from '@mazi/core';
+import { stableStringify, ulid } from '@mazi/core';
 import type { MemoryManager } from './memory.js';
 import type { MemoryItem, MemoryLinks, MemoryProvenance, MemoryQuery } from './store.js';
 
@@ -22,7 +22,7 @@ export interface MemoryWriteInput {
 function contentHash(item: Pick<MemoryItem, 'kind' | 'text' | 'userId' | 'projectId'>): string {
     return createHash('sha256')
         .update(
-            authz.stableStringify({
+            stableStringify({
                 kind: item.kind,
                 text: item.text.trim(),
                 userId: item.userId,

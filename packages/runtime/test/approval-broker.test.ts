@@ -8,15 +8,11 @@ function request(invocationId: string) {
     return {
         invocationId,
         tool: 'shell.run',
-        capability: 'fs.exec',
-        identifiers: { rootGoalId: 'rg', goalId: 'g', taskId: 't', stepId: 's' },
-        echo: {
-            invocationId,
-            tool: 'shell.run',
-            effectClass: 'fs.exec',
-            dataflowSources: ['db.read'],
-            taintProvenance: [],
-        },
+        action: 'exec' as const,
+        target: 'pnpm build',
+        summary: 'shell.run · exec · pnpm build',
+        allowedScopes: ['once', 'session'] as const,
+        correlation: { rootGoalId: 'rg', goalId: 'g', stepId: 's' },
     };
 }
 
@@ -28,7 +24,7 @@ describe('ApprovalBroker', () => {
             timeoutMs: 1000,
             now: () => 100,
         });
-        const promise = broker.decide(request('inv-1'));
+        const promise = broker.request(request('inv-1'));
         expect(broker.pending()).toHaveLength(1);
         expect(events[0].type).toBe('approval.requested');
         expect(events[0].payload).toMatchObject({ invocationId: 'inv-1' });
@@ -44,17 +40,17 @@ describe('ApprovalBroker', () => {
 
     it('fails closed on TTL expiry', async () => {
         const broker = new ApprovalBroker({ emit: () => {}, timeoutMs: 5 });
-        await expect(broker.decide(request('inv-2'))).resolves.toEqual({ decision: 'cancelled' });
+        await expect(broker.request(request('inv-2'))).resolves.toEqual({ decision: 'cancelled' });
     });
 
     it('supports rejection and cancelAll', async () => {
         const events: HarnessEvent[] = [];
         const broker = new ApprovalBroker({ emit: (event) => events.push(event), timeoutMs: 1000 });
-        const rejected = broker.decide(request('a'));
+        const rejected = broker.request(request('a'));
         broker.settle('a', { decision: 'rejected', reason: 'no' });
         await expect(rejected).resolves.toEqual({ decision: 'rejected', reason: 'no' });
 
-        const cancelled = broker.decide(request('b'));
+        const cancelled = broker.request(request('b'));
         broker.cancelAll();
         await expect(cancelled).resolves.toEqual({ decision: 'cancelled' });
         const cancelledEvents = events.filter((event) => event.type === 'approval.cancelled');

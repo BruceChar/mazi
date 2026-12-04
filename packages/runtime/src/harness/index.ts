@@ -10,7 +10,6 @@ export {
     SECRET_REF_FIELD,
     SecretRedactionUnavailableError,
     type SecretRedactor,
-    secretServiceRedactor,
     serializeSecretRef,
 } from './context-manager.js';
 export type { ConversationTurn, FeedbackInput, RunOptions } from './conversation.js';

@@ -1,17 +1,15 @@
 import { dirname } from 'node:path';
-import type { authz, Goal, guard, PermissionLevel, ToolSchema } from '@mazi/core';
+import type { Goal, guard, PermissionLevel, ToolSchema } from '@mazi/core';
 import type { AgentRoleRegistry } from '../agent/roles.js';
 import type { SkillProvider } from '../capabilities/runtime.js';
 import type { RuntimeConfig, ToolCallResult, ToolConfig } from '../config.js';
 import type { DefaultEventBus } from '../events/event-bus.js';
 import type { FaultPipeline } from '../faults/index.js';
 import type { PlanTool } from '../gts/plan-graph.js';
-import { fromAuthzApproval } from '../guard/approval-bridge.js';
 import type { GuardApprovalMemory } from '../guard/approval-memory.js';
 import { GuardGateway } from '../guard/gateway.js';
 import { createModelJudge } from '../guard/model-judge.js';
 import type { HookRunner } from '../hooks/index.js';
-import { permissionForTool } from '../tool-gateway/permission.js';
 import type { RuntimeToolRegistry } from '../tool-gateway/registry.js';
 import type { ProjectWikiService, WikiService } from '../wiki/index.js';
 import { researchPlanToolConfig } from './research-plan.js';
@@ -37,8 +35,6 @@ export interface ToolPlaneDeps {
     hooks: HookRunner;
     faults: FaultPipeline;
     bus: DefaultEventBus;
-    approvalStore: authz.ApprovalStore;
-    commandPolicy: authz.CommandPolicy;
     /** 单模式权限层：配置快照 + 会话审批记忆 + 模型解析入口。 */
     guardConfig: guard.GuardConfig;
     guardConfigDigest: string;
@@ -51,7 +47,7 @@ export interface ToolPlaneDeps {
     delegationRoles: AgentRoleRegistry | (() => AgentRoleRegistry | undefined);
     /** 可变接入点：运行期由宿主 setter 更换。 */
     getSkillProvider: () => SkillProvider | undefined;
-    getApprovalSeam: () => authz.ApprovalSeam | undefined;
+    getApprovalSeam: () => guard.GuardApprovalPort | undefined;
     /** 实际执行（effect 快照/沙箱/CLI 均在宿主侧）。 */
     execute: (
         tool: ToolConfig,
@@ -177,7 +173,7 @@ export class ToolPlane {
             },
             ...(input.sessionId !== undefined ? { sessionId: input.sessionId } : {}),
             ...(judge !== undefined ? { judge } : {}),
-            ...(approvalSeam !== undefined ? { approval: fromAuthzApproval(approvalSeam) } : {}),
+            ...(approvalSeam !== undefined ? { approval: approvalSeam } : {}),
             approvalMemory: deps.guardApprovalMemory,
             emit: (event) => deps.bus.emit(event),
             execute: (tool, args, ctx) => deps.execute(tool, args, ctx, skillReadRoots),
@@ -212,7 +208,7 @@ export class ToolPlane {
             allowedTools: names,
             planTools: merged
                 .filter((tool) => names.includes(tool.name))
-                .map((tool) => ({ name: tool.name, minPermission: permissionForTool(tool) })),
+                .map((tool) => ({ name: tool.name, minPermission: tool.minPermission })),
             toolsetVersion: toolSnapshot.version,
             toolsetDigest: toolSnapshot.digest,
         };

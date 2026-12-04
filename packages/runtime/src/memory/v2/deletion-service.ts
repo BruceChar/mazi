@@ -159,9 +159,9 @@ export class MemoryDeletionService {
         };
     }
 
-    private async demoteShared(
-        plan: { readonly sources: readonly PlannedSource[] },
-    ): Promise<number> {
+    private async demoteShared(plan: {
+        readonly sources: readonly PlannedSource[];
+    }): Promise<number> {
         const refs = plan.sources
             .map((source) => source.ref)
             .filter((ref): ref is SourceRef => ref !== undefined);

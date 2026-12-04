@@ -38,8 +38,8 @@ export class ApprovalsController {
     private parseSettlement(body: SettleBody): ApprovalSettlement {
         if (body?.decision === 'granted') {
             const scope = body.scope;
-            if (scope !== 'once' && scope !== 'session' && scope !== 'workspace') {
-                throw new ApiError(400, 'granted 需指定 scope：once | session | workspace');
+            if (scope !== 'once' && scope !== 'session') {
+                throw new ApiError(400, 'granted 需指定 scope：once | session');
             }
             return { decision: 'granted', scope };
         }

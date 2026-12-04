@@ -142,7 +142,10 @@ export function roleModelOptions(cfg: { providers?: ProviderGroup[] } | null): A
 }
 
 /** 卡片上展示的模型名；未指定模型时明确写成「跟随会话默认」。 */
-export function roleModelLabel(cfg: { providers?: ProviderGroup[] } | null, modelId?: string): string {
+export function roleModelLabel(
+    cfg: { providers?: ProviderGroup[] } | null,
+    modelId?: string,
+): string {
     if (!modelId) return '跟随会话默认';
     for (const provider of cfg?.providers ?? []) {
         const model = (provider.models ?? []).find((item) => item.id === modelId);

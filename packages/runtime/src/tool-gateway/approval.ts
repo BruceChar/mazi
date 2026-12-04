@@ -1,26 +1,23 @@
 /**
- * ApprovalBroker — the human-in-the-loop ApprovalSeam (V3 §6.3, §7 floor 4).
+ * ApprovalBroker —— 人工审批传输（单模式 guard 的 GuardApprovalPort 实现）。
  *
- * Each gated invocation emits an `approval.requested` event carrying the
- * summary (dataflow sources, counterparty, amount, residue provenance) and
- * blocks until an approver settles it through the API, or the TTL expires
- * (fail-closed → cancelled). Settlement emits `approval.granted` /
- * `approval.cancelled`.
+ * 每次需要人审的调用发 `approval.requested` 事件（含摘要与允许作用域），
+ * 阻塞等待 API 结算；TTL 到期视为取消（fail-closed）。
+ * 这里只做传输，不做任何风险判断。
  */
 
-import type { AuditIdentifiers, HarnessEvent } from '@mazi/core';
-import { authz } from '@mazi/core';
+import type { AuditIdentifiers, guard, HarnessEvent } from '@mazi/core';
 
 import { newHarnessEvent } from '../events/index.js';
 
 export interface PendingApproval {
     invocationId: string;
     tool: string;
-    capability: string;
+    action: guard.GuardAction;
+    target: string;
     summary: string;
-    echo: authz.ApprovalEcho;
-    /** 允许的作用域；高危命令只有 once，UI 据此隐藏其余按钮。 */
-    allowedScopes: readonly authz.ApprovalScope[];
+    /** 允许的作用域；不可逆操作只有 once。 */
+    allowedScopes: readonly ('once' | 'session')[];
     identifiers: AuditIdentifiers;
     requestedAt: number;
     /** Event id of approval.requested; settlements cite it through causedBy. */
@@ -31,7 +28,7 @@ export interface PendingApproval {
 export type ApprovalSettler = 'user' | 'timeout' | 'shutdown';
 
 export type ApprovalSettlement =
-    | { decision: 'granted'; scope: 'once' | 'session' | 'workspace' }
+    | { decision: 'granted'; scope: 'once' | 'session' }
     | { decision: 'rejected'; reason?: string }
     | { decision: 'cancelled' };
 
@@ -45,13 +42,13 @@ export interface ApprovalBrokerOptions {
 
 interface Waiter {
     pending: PendingApproval;
-    resolve: (decision: authz.ApprovalDecision) => void;
+    resolve: (decision: guard.GuardApprovalDecision) => void;
     timer: ReturnType<typeof setTimeout>;
 }
 
 export const DEFAULT_APPROVAL_TTL_MS = 5 * 60 * 1000;
 
-export class ApprovalBroker implements authz.ApprovalSeam {
+export class ApprovalBroker implements guard.GuardApprovalPort {
     private readonly waiters = new Map<string, Waiter>();
     private readonly timeoutMs: number;
     private readonly now: () => number;
@@ -63,16 +60,24 @@ export class ApprovalBroker implements authz.ApprovalSeam {
         this.now = opts.now ?? (() => Date.now());
     }
 
-    decide(request: authz.ApprovalRequest): Promise<authz.ApprovalDecision> {
-        const { invocationId, identifiers } = request;
-        return new Promise<authz.ApprovalDecision>((resolve) => {
+    request(input: guard.GuardApprovalRequest): Promise<guard.GuardApprovalDecision> {
+        const invocationId = input.invocationId;
+        const identifiers: AuditIdentifiers = {
+            rootGoalId: input.correlation.rootGoalId,
+            goalId: input.correlation.goalId,
+            taskId: input.correlation.goalId,
+            stepId: input.correlation.stepId,
+        };
+        return new Promise<guard.GuardApprovalDecision>((resolve) => {
             const pending: PendingApproval = {
                 invocationId,
-                tool: request.tool,
-                capability: request.capability,
-                summary: authz.summarizeEcho(request.echo),
-                echo: request.echo,
-                allowedScopes: request.allowedScopes,
+                tool: input.tool,
+                action: input.action,
+                target: input.target,
+                summary: input.summary,
+                allowedScopes: input.allowedScopes.filter(
+                    (scope): scope is 'once' | 'session' => scope === 'once' || scope === 'session',
+                ),
                 identifiers,
                 requestedAt: this.now(),
             };
@@ -84,7 +89,7 @@ export class ApprovalBroker implements authz.ApprovalSeam {
             const requested = this.emitEvent(
                 'approval.requested',
                 identifiers,
-                request.capability,
+                input.action,
                 pending,
                 'harness',
             );
@@ -99,7 +104,6 @@ export class ApprovalBroker implements authz.ApprovalSeam {
     /**
      * 结算一条待审：
      * @param by 结算来源——`user` 人工响应；`timeout` TTL 到期；`shutdown` 停机关闭。
-     *   行为流只把 `user` 记为授权行为（见 docs/用户行为流设计文档.md §10.5）。
      */
     settle(
         invocationId: string,
@@ -111,7 +115,7 @@ export class ApprovalBroker implements authz.ApprovalSeam {
         clearTimeout(waiter.timer);
         this.waiters.delete(invocationId);
 
-        const decision: authz.ApprovalDecision =
+        const decision: guard.GuardApprovalDecision =
             settlement.decision === 'granted'
                 ? { decision: 'granted', scope: settlement.scope }
                 : settlement.decision === 'rejected'
@@ -123,7 +127,7 @@ export class ApprovalBroker implements authz.ApprovalSeam {
         this.emitEvent(
             settlement.decision === 'granted' ? 'approval.granted' : 'approval.cancelled',
             waiter.pending.identifiers,
-            waiter.pending.capability,
+            waiter.pending.action,
             {
                 invocationId,
                 ...settlement,

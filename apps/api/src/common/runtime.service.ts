@@ -18,11 +18,9 @@ import {
     type AgentPromptView,
     ApprovalBroker,
     type ApprovalSettlement,
-    AUTH_COMMAND_POLICY_SCHEMA,
     apiKeyStatus,
     builtinModelsFor,
     CatalogService,
-    COMMAND_POLICY_DOC,
     configOverview,
     createPricingAnalyst,
     DEEPSEEK_PEAK_TIERS,
@@ -41,7 +39,6 @@ import {
     htmlToText,
     isAgentPromptId,
     listAgentPromptViews,
-    loadCommandPolicy,
     loadRuntimeConfig,
     loadRuntimeSettings,
     loadSecrets,
@@ -51,7 +48,6 @@ import {
     type PricingPageAnalyst,
     parseDeepseekPricingPage,
     peakMultiplierOf,
-    renderDefaultCommandPolicy,
     resolveScopedPermission,
     resolveVendorPricingSource,
     type SecretsFile,
@@ -64,10 +60,8 @@ import {
     scaffoldSkill,
     skillRoots,
     toRuntimeConfig,
-    validateCommandPolicy,
     type WritableSkillRootScope,
     withProviderSecrets,
-    writeDefaultCommandPolicy,
 } from '@mazi/runtime';
 import { Injectable, type OnApplicationShutdown } from '@nestjs/common';
 import { ApiError } from './api-error.js';
@@ -319,15 +313,6 @@ function applyModelList(
 }
 
 /** Settings → General：auth 命令审批规则的视图（路径 + 原始 JSON + schema）。 */
-export interface AuthCommandPolicyView {
-    path: string;
-    source: 'file' | 'default';
-    raw: string;
-    schema: Record<string, unknown>;
-    /** 字段说明（即使配置文件是旧版缺少 _doc，也始终返回）。 */
-    doc: Record<string, string>;
-    error?: string;
-}
 
 /**
  * ApiRuntimeService：API 侧组合根（docs/后端与存储设计.md v0.2 §10.2）。
@@ -381,8 +366,6 @@ export class ApiRuntimeService implements OnApplicationShutdown {
     private config: RuntimeConfig;
 
     constructor() {
-        // 首次部署写入 auth 命令规则模板（已存在则不覆盖）。
-        writeDefaultCommandPolicy(this.paths.authCommandPolicyFile);
         // 启动：先用本地目录权威替换一次（同步、失败不阻断），再异步做在线发现（端点真实模型名）。
         try {
             this.syncProviderModels();
@@ -1325,50 +1308,6 @@ export class ApiRuntimeService implements OnApplicationShutdown {
         const view = listAgentPromptViews(next).find((item) => item.id === promptId);
         if (view === undefined) throw new ApiError(500, 'Agent 提示视图缺失');
         return view;
-    }
-
-    /**
-     * Settings → General：读取命令审批规则（路径 + 原始 JSON + 校验状态）。
-     * 文件缺失时会写入默认模板（自说明 JSON）便于查看/编辑。
-     */
-    authCommandPolicy(): AuthCommandPolicyView {
-        const path = this.paths.authCommandPolicyFile;
-        writeDefaultCommandPolicy(path);
-        const result = loadCommandPolicy(path);
-        let raw = '';
-        try {
-            raw = readFileSync(path, 'utf8');
-        } catch {
-            raw = renderDefaultCommandPolicy();
-        }
-        return {
-            path,
-            source: result.source,
-            raw,
-            schema: AUTH_COMMAND_POLICY_SCHEMA,
-            doc: COMMAND_POLICY_DOC,
-            ...(result.error !== undefined ? { error: result.error } : {}),
-        };
-    }
-
-    /** Settings → General：保存命令审批规则（严格校验后写盘并重建运行时）。 */
-    async saveAuthCommandPolicy(raw: string): Promise<AuthCommandPolicyView> {
-        let parsed: unknown;
-        try {
-            parsed = JSON.parse(raw);
-        } catch (error) {
-            throw new ApiError(400, `JSON 解析失败：${String(error)}`);
-        }
-        const validation = validateCommandPolicy(parsed);
-        if (!validation.ok) {
-            throw new ApiError(400, `配置非法：${validation.error ?? '未知错误'}`);
-        }
-        const path = this.paths.authCommandPolicyFile;
-        mkdirSync(dirname(path), { recursive: true });
-        writeFileSync(path, raw.endsWith('\n') ? raw : `${raw}\n`, 'utf8');
-        await this.restartRuntimes();
-        this.logger.log(`saveAuthCommandPolicy ${path}`);
-        return this.authCommandPolicy();
     }
 
     /**

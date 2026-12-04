@@ -25,7 +25,5 @@ export function projectConversations(
     workspace: string,
     _projectId?: string,
 ): Conversation[] {
-    return (conversations || []).filter(
-        (conversation) => conversation?.workspace === workspace,
-    );
+    return (conversations || []).filter((conversation) => conversation?.workspace === workspace);
 }
