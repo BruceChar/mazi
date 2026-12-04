@@ -48,8 +48,7 @@ export interface Goal {
       覆盖性软校验的输入，供审计比对转写忠实度 */
   sourceSpan?: { start: number; end: number } | { jsonPointer: string };
   contract: GoalContract;               // 冻结的契约（字段集见 §4）
-  /** 治理上限（意图直接配置） */
-  permissionCeiling: PermissionLevel;
+  /** 治理预算（意图直接配置；权限边界由 guard 配置统一决定） */
   budget: BudgetAllocation;
   status: GoalStatus;
   createdAt: number;
@@ -215,7 +214,7 @@ export interface GoalContract {
 > **变更记录（2026-09-17）**：扁平化后**取消「法律 1 归因链闭合」与「法律 2 治理上限单调递减」**
 > （两者依赖 parent/rootGoalId 树结构；Goal 相互独立后无链可循、无层级可递减）。
 > 对应纯函数 `validateAttributionChain` / `validateCeilingMonotonicity` 已从 core 移除。
-> 治理上限仍在 Goal 上（`permissionCeiling` / `budget` 由意图来源直接配置），但不再有跨 Goal 的单调性约束。
+> 治理预算仍在 Goal 上（`budget` 由意图来源直接配置）；权限边界统一由 `guard.json` 决定，不再有跨 Goal 的档位单调性约束。
 
 **法律 3（声明，细节后续）：审批终止于人类**。锚点：ApprovalRecord 的可指认对象是 `{ goalId, conditionId }`——即本坐标系的 Goal 与契约条款。
 
@@ -235,13 +234,13 @@ export interface GoalContract {
 | Goal / Task / Step 三层结构                    | 归因链断裂，验收#1/#8/#12 失去类型层强制                                                                           | 留                           |
 | `rootGoalId`（Goal 实体字段）                | 树语义取消后 Goal 无需携带；运行会话 id 由事件/存储/API 层持有（恒等于 goalId）                                    | **已删（2026-09-17）** |
 | `Goal.parent`（含 split/delegation 两型）    | 树语义取消；多意图/多 agent 结构整体移除                                                                           | **已删（2026-09-17）** |
-| `Goal.permissionCeiling / budget`            | 治理上限仍按意图直接配置（无层级递减）                                                                             | 留                           |
+| `Goal.budget`                                | 治理预算仍按意图直接配置（无层级递减）；权限边界改由 guard 统一决定                                                | 留                           |
 | `Goal.rawPayload`                            | 转写忠实度审计失去原料                                                                                             | 留                           |
 | `Goal.statement / sourceSpan`                | 切分决策不可回溯，转写忠实度不可比对                                                                               | 留                           |
 | `Goal.kind: 'intake' \| 'work'`               | **无断裂**：可执行性由 status=active 判定；Goal 直接承载 rawPayload 与解析 Step                              | **取消（最小抽象）**   |
 | `Task.goalId` 唯一归属                       | 验收锚定多义，反思反馈无法锚定条款                                                                                 | 留（编译期强制）             |
 | `StepKind` 三分（deliberation / invocation / observation） | **无断裂**：模型输出、外部调用、结果归并各是一条可审计事实；观察不再藏在 invocation 字段里 | **三分（最小可审计）**   |
-| Delegation 独立实体                            | **无断裂**：职能由委托事件 + Goal 字段（origin/budget/permissionCeiling）承担                                | **解散（D6）**         |
+| Delegation 独立实体                            | **无断裂**：职能由委托事件 + Goal 字段（origin/budget）承担                                | **解散（D6）**         |
 | IntentSlice 独立类型                           | **无断裂**：statement/sourceSpan 并入 Goal，解析归因由树表达                                                 | **坍缩（D7）**         |
 | `children` / `siblingGroup` 反向字段       | **无断裂**：树语义已取消，无需反向字段（扁平模型天然无双重真相源）                                           | **不设**               |
 | `parsedByStepId` 字段                        | **无断裂**：由根 Goal 树结构 + 事件流隐含                                                                    | **不设**               |

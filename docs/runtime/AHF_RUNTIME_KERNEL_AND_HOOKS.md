@@ -24,7 +24,7 @@
 | --- | --- | --- |
 | 1 坐标与状态机 | Goal/Task/Step + Session/Turn | `TraceIdentifiers.sessionId`、`turn.*` 事件 |
 | 2 能力面 | tool registry / provider / skill / blackbox | `RuntimeKernel` 注册为服务（渐进迁移） |
-| 3 治理面 | 权限、审批、预算、沙箱 | 不变；hook 不得改写 `permissionCeiling` / `budget` |
+| 3 治理面 | 权限、审批、预算、沙箱 | 不变；hook 不得改写 guard 边界 / `budget` |
 | 4 观测面 | append-only 事件流、usage、SSE | 扩展：`sessionId` 归因 + session 事件流 |
 | 5 扩展面 | hook 闭集 + plugin host | 本期：`hooks/` + `kernel/`；plugin 宿主后续 |
 

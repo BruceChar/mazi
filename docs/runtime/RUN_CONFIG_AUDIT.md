@@ -1,3 +1,5 @@
+> 历史稿：本文记录当时的权限档位（`permissionCeiling`）设计，现行实现已收敛为单模式 guard，见 `docs/core/AHF_CORE_AUTHORIZATION.md`。
+
 # RunConfig / RunOptions 审计
 
 审计对象：`packages/runtime/src/harness/conversation.ts` 的 `RunOptions`、`runtime.ts` 的 `RuntimeConfig` 消费路径。结论只涉及设计，改动按第五节分步实施。

@@ -27,7 +27,6 @@
 | --- | --- | --- |
 | Skill（`SKILL.md`） | 自变量：本次运行挂载哪些 Skill | 新增 `RunOptions.skillIds`（按运行覆盖，不改全局挂载状态） |
 | 模型目录 / Provider | 自变量：两臂可指定不同 `modelId` | 复用 `RunOptions.modelId` |
-| 权限档位 | 自变量：两臂可指定不同 `permissionCeiling` | 复用 `RunOptions.permissionCeiling` |
 | 推理强度 | 自变量：两臂可指定不同 `reasoningLevel` | 复用 `RunOptions.reasoningLevel` |
 | 执行 loop | 自变量：default 串行 cursor / dynamic 节点驱动 | 复用 `RunOptions.loopMode`（见 `docs/runtime/LOOP_MODES.md`） |
 | **Feature 开关** | 自变量：开关的实际增益（Roadmap 原文） | **新增**（见 §3） |
@@ -58,7 +57,7 @@ project wiki 也不初始化/不注入）；实验臂只看到本轮输入与显
 
 > 一次实验只改 `variables[]` 声明的内容；未声明的运行参数两臂必须完全一致。
 
-实现上由 `ExperimentRunner` 保证：两臂的 `RunOptions` 都以同一份「基线选项 + 该臂 delta」构造，基线选项来自实验定义（workspace / permissionCeiling / reasoningLevel / 挂载技能快照），而不是各自从当前全局状态重新读取——避免实验中途改设置造成两臂不同条件。
+实现上由 `ExperimentRunner` 保证：两臂的 `RunOptions` 都以同一份「基线选项 + 该臂 delta」构造，基线选项来自实验定义（workspace / reasoningLevel / 挂载技能快照），而不是各自从当前全局状态重新读取——避免实验中途改设置造成两臂不同条件。
 
 ---
 
@@ -77,7 +76,7 @@ Feature 是**用户可编辑的、声明式的运行配置开关**：打开后�
 | 可测量性 | 挂载与否是状态 | 开/关是自变量的两个取值，天然适合 A/B |
 | 能否新增能力 | 不能（不注册工具） | 不能（只收窄工具面、只改提示与目录） |
 
-判定标准沿用 README §3 的删除测试：删除 Feature 会断掉「flag 增益可测」这一 Roadmap 承诺，故保留；但**它不得成为权限面**：Feature 不能放宽 `allowedTools`，不能改 `permissionCeiling`，不能注册工具。
+判定标准沿用 README §3 的删除测试：删除 Feature 会断掉「flag 增益可测」这一 Roadmap 承诺，故保留；但**它不得成为权限面**：Feature 不能放宽 `allowedTools`，不能改 guard 权限边界，不能注册工具。
 
 ### 3.2 契约（`packages/core/src/features.ts`）
 
@@ -171,7 +170,6 @@ export interface ExperimentArmSpec {
     modelId?: string;
     skills?: string[];                    // 该臂独占的技能集合
     features?: Record<string, boolean>;   // 该臂的开关取值
-    permissionCeiling?: PermissionLevel;
     reasoningLevel?: string;
 }
 
@@ -274,7 +272,7 @@ compareArms → experiment.completed（幂等：已完成的臂不重跑）
 - **并行执行**：两臂在同一个 `runExclusive` 持有期内 `Promise.all` 并发（同一运行时实例）。并发安全依赖既有事实：Goal 运行登记、待执行覆盖、上下文与记忆都按 `rootGoalId` 隔离；估算缓存命中率按 `conversationId ?? rootGoalId` 分键；Goal/Step 落库为同一 SQLite 连接（JS 单线程天然串行）。代价：两臂共用同一 Provider 配额，耗时/限流会互相影响——对比结果的 `execution` 字段保留并在 UI 标注。
 - **工作区冻结**：实验**不切换**主会话的当前工作区；创建时把生效工作区（表单选择，缺省取当前选择）冻结进 `spec.workspace`——既可复现，也让建会话 / 执行 / SSE 订阅解析到同一个实验运行时实例（按工作区缓存）。
 - **上下文继承只来自关联实验**：`contextExperimentId` 指向的历史实验在 `create` 时把它的「输入 + 指定臂最终答案」折叠成 `RunOptions.history`，**两臂注入完全相同的历史轮次**（答案截断上限 4000 字符），因此 A/B 的控制变量不被上下文破坏；不关联则两臂从干净上下文开始（`freshContext=true`，不注入项目黑板/历史摘要）。旧实验的 `carryContext=true` 仍按「非 fresh」执行，只用于历史重跑。
-- **基线快照**：`baseline` 在实验定义时冻结（permissionCeiling / reasoningLevel / 挂载技能快照 `skillIds`），运行时不再重读全局——保证可复现。
+- **基线快照**：`baseline` 在实验定义时冻结（reasoningLevel / 挂载技能快照 `skillIds`），运行时不再重读全局——保证可复现。
 - **执行状态与验收分开**：dynamic loop 以 `done-unverified` 或 `aborted-no-candidates` 收尾但已产出最终答案时，臂状态记 `succeeded`（执行完成了），验收另记 `verification`：没有验收结论 → `unverified`，验收明确未通过 → `failed`。只有无答案的真实异常才记 `failed`。比较时把「产出」「验收」分开看，避免有产出的臂被状态直接判负，也避免把验收失败伪装成未验证。
 - **失败语义**：单臂失败不阻断另一臂（对照实验要拿到两边的数据）；两臂都失败 → `experiment.completed` 仍写入（comparison 标注失败），整体流程只在「日志写入失败 / 执行期异常」时落 `experiment.failed`。
 - **重跑 / 继续**：`rerun` 只复制为新的**待执行**实验（`status=created`），执行统一走前台 `:id/run`；页面刷新后可用「继续运行」把未跑完的臂接着跑（execute 对已完成臂幂等）。

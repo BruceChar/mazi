@@ -129,7 +129,7 @@ export function readPartition(rootGoalId: ULID, from?: { seq: number }): AsyncIt
 
 | kind                      | 载荷要点                                                                           | 事实内容                         | 锚定            |
 | ------------------------- | ---------------------------------------------------------------------------------- | -------------------------------- | --------------- |
-| `goal.created`          | statement?、contractDigest、permissionCeiling、budget、parent?                     | 契约冻结时刻                     | GOAL §3        |
+| `goal.created`          | statement?、contractDigest、budget、parent?                     | 契约冻结时刻                     | GOAL §3        |
 | `goal.contract-revised` | fromDigest、toDigest、via: approvalId?                                             | 契约版本迁移（唯一合法迁移记录） | AUTH §5.2      |
 | `goal.ended`            | status、by: verdictId?                                                             | 终态                             | GOAL GoalStatus |
 | `intent.parsed`         | rawPayloadRef、statement、sourceSpan                                               | 模型对原料的转写事实             | GOAL D7         |

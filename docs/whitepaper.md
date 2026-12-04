@@ -1,3 +1,5 @@
+> 历史稿：本文记录当时的权限档位（`permissionCeiling`）设计，现行实现已收敛为单模式 guard，见 `docs/core/AHF_CORE_AUTHORIZATION.md`。
+
 > 在环境不可逆的约束下，把模型的概率性推理，收束为**可验证、可回滚、可审计**的行动序列。
 >
 > *Turn probabilistic model reasoning into verifiable, reversible, auditable action.*

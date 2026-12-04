@@ -61,7 +61,6 @@ interface AgentRole {
   model?: { providerId: string; modelId: string };   // 缺省继承会话模型
   tools: string[];                       // 工具白名单（透传 allowedTools）
   systemPrompt?: string;                 // 缺省 GENERAL_PROMPT
-  defaultCeiling?: PermissionLevel;      // 缺省继承父 Goal 的 ceiling
   memoryPolicy?: 'inherit' | 'isolated'; // 缺省 inherit（见 §6.4）
 }
 ```
@@ -115,9 +114,9 @@ export function validateDelegation(input: DelegationValidationInput): Delegation
 
 * **L1' 归因闭合**：除根外每个 Goal 恰有一条入边；根（无入边者）`origin.kind ∈ { human, system }`。
 
-* **L2' 治理上限单调递减**：`child.permissionCeiling ≤ 父.permissionCeiling`；兄弟 `budget_share` 之和 ≤ 父 `budget`。
+* **L2' 权限边界只能收窄**：子 Goal 继承父级 guard `fs.roots`，只能收窄不能扩；兄弟 `budget_share` 之和 ≤ 父 `budget`。
 
-* **L3 审批终止于人类**（既有）：子 Agent 需要高于父上限的权限时，唯一路径 = 现有 approvals，委托校验不做升权。
+* **L3 审批终止于人类**：子 Agent 越出继承 roots 的操作进入 guard 审批，委托校验不做任何升权。
 
 * **无环**：边图 DFS 判环，杜绝 A 委托 B、B 又委托 A 的悬空委托。
 

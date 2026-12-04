@@ -1,355 +1,299 @@
-# Agent Harness 权限系统设计
+# 权限层设计（现行：单模式 Guard）
 
-**文档版本**：v1 | **状态**：设计定稿 | **关联**：TaskContract 契约体系权限子规范
-
-## 1. 概述
-
-### 1.1 目的
-
-定义 Agent 系统中权限的生命周期管理：从用户授予、任务派生收缩、到调用时强制执行的完整链路，并覆盖文件、网络、数据库、资金等效果域的治理规则。
-
-### 1.2 设计立场
-
-权限经历三段生命：**根层被授予（一次）→ 派生时被计算（每契约一次）→ 调用时被强制执行（每次调用）**。强制点在操作系统内核，审批是唯一逃生舱，模型全程只有请求权。
-
-### 1.3 术语
-
-| 术语            | 定义                                                 |
-| --------------- | ---------------------------------------------------- |
-| EffectClass     | 权限原子：资源×操作的类别（如`fs.write.sandbox`） |
-| EffectTier      | 三档：`auto` / `gated` / `forbidden`           |
-| AgentGrant      | 根层授权数据，用户签署，唯一授予点                   |
-| EffectivePolicy | 运行时计算出的生效权限，永不持久化                   |
-| DangerRule      | 高危值层覆盖规则：命令模式/敏感路径/金额             |
-| Capacity        | 统一调用咽喉，所有工具调用的唯一出口                 |
+**状态**：已实现（2026-12-04）。
+**适用**：所有工具调用、命令执行、网络访问与委派子 Goal。
+**取代**：本目录下此前的 V1–V5 权限设计、实现与迁移文档（演进见附录 A；原文仍可从 git 历史取回）。
 
 ---
 
-## 2. 设计原则
+## 0. 一句话
 
-| #   | 原则                                                                                           |
-| --- | ---------------------------------------------------------------------------------------------- |
-| P1  | 授权只发生于根层；`full-access` 永不出现在派生路径                                           |
-| P2  | 任务层只有请求权，数据结构上无法表达授予                                                       |
-| P3  | effective 是计算值，无持久化可编辑形态                                                         |
-| P4  | 三档制 + 范围白名单预授权（确认按不可逆性收费）                                                |
-| P5  | 权威链是合取（meet），任何层只能收紧                                                           |
-| P6  | 提示不是安全边界，内核强制才是                                                                 |
-| P7  | fail-closed：沙盒/审批缺件即拒绝                                                               |
-| P8  | 经验主义优先：默认 on-failure 触发升权，不要求模型先知                                         |
-| P9  | 模型可见的与审计记录的是同一份状态                                                             |
-| P10 | **高危操作与权限档位无关：任何配置下，破坏性命令、敏感路径、资金操作一律人工确认或禁止** |
+全系统只有一个模式，一次工具调用按固定六步走：
+
+```
+意图记录 → 配置边界 → 判定器（灰区） → 人工（拿不准） → 执行 → 结果记录
+```
+
+配置只写事实边界（可读写目录、域名白名单、禁用命令）；模型只回答“边界内这一步危不危险”，只能收紧不能放宽；拿不准一律交人；每一段依据进同一条哈希链。
 
 ---
 
-## 3. 体系结构
+## 1. 为什么收敛成一套
 
-```
-GrantStore(根层签署) ──► PolicyResolver(派生: meet+守卫+封顶) ──► Capacity(执行咽喉)
-     │ 一次性                 │ 每契约一次                        │ 每次调用
-     ▼                        ▼                                  ▼
-  AgentGrant            EffectivePolicy                管线: 身份→供给→档位→
-                                                          范围→高危→预算→执行
-旁轨: DecisionLog · Budget Meter · Approval Seam · Kill Switch(格之外)
-底部: 沙盒后端(Landlock/Seatbelt) · Egress Proxy
-```
+旧实现同时存在四套判断：人选档位（`PermissionLevel`）、派生能力 tier、v5 三问 hazard、JSON 命令分类。同一笔调用要依次满足四套规则，改一条策略要跨 5 个包；v5 决策内核虽已写完，但从未接入运行时，形成两套并行实现。
+
+收敛后只剩两类信息：
+
+| 信息 | 来源 | 性质 |
+|---|---|---|
+| 事实边界 | `guard.json` | 可配置、可复核 |
+| 语义判断 | 模型判定器 + 人工 | 只在灰区，留有理由 |
+
+档位、tier、命令分类表全部删除；能力差异用**不同的目录根**表达，不再用人选语义档。
 
 ---
 
-## 4. 权限模型
+## 2. 一次调用的六步
 
-### 4.1 EffectClass
+1. **意图记录**：先发 `guard.recorded`（`stage=intent`），崩溃也留证。
+2. **归一化**：工具调用 → `action`（read/write/delete/exec/egress）、`target`、`argsDigest`；路径取 realpath，未创建的目标对父目录取 realpath。
+3. **配置边界**：命中 `fs.deny` / `commands.deny` / `network.deny` → `deny`；命中白名单或在允许根内 → `allow`；越界读、缺少可验证目标 → `ask`；其余灰区 → `judge`。
+4. **判定器**：只处理灰区，返回 `{verdict, risk, confidence, reason, evidence}`。
+5. **人工**：判定器 `ask`、超时、异常、低置信、未装配判定器 → 审批；不可撤回操作只允许 once。
+6. **执行与结果记录**：执行后发 `stage=settled`，带 outcome、耗时、输出指纹；拒绝路径同样落 `settled`。
 
-```typescript
-export type EffectClass =
-    | 'fs.read.workspace' | 'fs.read.host'
-    | 'fs.write.draft' | 'fs.write.sandbox' | 'fs.write.workspace'
-    | 'fs.exec'
-    | 'net.fetch' | 'net.send'
-    | 'db.read' | 'db.write' | 'db.schema'
-    | 'publish' | 'pay' | 'delete'
-    | `external.${string}`;        // 全信外部进程(MCP 等)
-```
+职责边界：
 
-设计要点：**可逆性入类型**（draft/sandbox/workspace 分档）；**fetch（入口注入风险）与 send（出口外泄风险）分离**；`db.schema` 承载 DDL 类不可逆结构变更；`pay` 独立于 `net.send`——网络支付是资金效果而非通信效果。
+| 谁 | 回答什么 | 不能做什么 |
+|---|---|---|
+| 配置 | 目录/域名/命令的事实边界 | 不做语义判断 |
+| 判定器 | 边界内这一步是否危险 | 不能推翻 deny，不能把越界改成允许，不能扩根或扩白名单 |
+| 人工 | 判定器拿不准的部分 | 不能绕过审计 |
+| 记录 | 每一步的依据与结果 | 只追加，不改不删 |
 
-### 4.2 恒 gated 类（白名单不豁免）
+---
 
-以下类别在任何层级、任何配置下 tier 下限为 `gated`，且范围白名单不产生预授权豁免，必须逐次走人工审批：
+## 3. 配置契约
 
-| 类别           | 理由                           |
-| -------------- | ------------------------------ |
-| `delete`     | 不可逆删除                     |
-| `db.schema`  | DROP/TRUNCATE 类不可逆结构变更 |
-| `pay`        | 资金流出，不可逆               |
-| `publish`    | 公开不可撤回                   |
-| `external.*` | 不受沙盒约束的进程             |
+文件：`<MAZI_HOME>/config/guard.json`（路径常量 `maziPaths().guardConfigFile`）。启动与保存时严格校验，非法即拒绝加载。
 
-### 4.3 EffectRule
-
-```typescript
-export interface EffectRule {
-    tier: EffectTier;
-    trigger?: 'on-failure' | 'on-request';  // 省略 = on-failure
-    paths?: string[];     // glob 方言, 语义由单测固定
-    hosts?: string[];     // net.*, egress proxy 执行
-    amountLimit?: Money;  // 仅 pay: 单笔预授权上限
+```json
+{
+  "version": 1,
+  "fs": {
+    "roots": [
+      { "path": "~", "access": "read" },
+      { "path": "/Users/bruce/nodejs/mazi", "access": "write" }
+    ],
+    "deny": ["~/.ssh/**", "~/.aws/**", "**/.env", "/etc/**", "/System/**"]
+  },
+  "network": { "allow": [], "deny": [], "default": "judge" },
+  "commands": {
+    "deny": ["sudo *", "su *", "mkfs*", "shutdown*", "reboot*", "dd of=/dev/*"],
+    "default": "judge"
+  },
+  "judge": { "timeoutMs": 8000, "minConfidence": 0.7 },
+  "limits": { "maxPreviewChars": 200 }
 }
 ```
 
-### 4.4 根层授予与任务层请求
+规则：
 
-```typescript
-export type AgentGrant = Partial<Record<EffectClass, EffectRule>> & {
-    budget?: { steps?: number; tokens?: number; cost?: number };
-};
-export const PRESETS = {
-    'read-only':       { 'fs.read.workspace': { tier: 'auto' } },
-    'workspace':       { 'fs.read.workspace': { tier: 'auto' },
-                         'fs.write.draft':    { tier: 'auto' },
-                         'fs.write.sandbox':  { tier: 'auto' } },
-    'workspace-write': { 'fs.read.workspace': { tier: 'auto' },
-                         'fs.write.workspace':{ tier: 'auto' } },
-} satisfies Record<string, AgentGrant>;
-export function fullAccessGrant(rootContractId: ContractId): AgentGrant;
-// 仅根层可调用（P1）；注意 full-access 也不豁免恒 gated 类与 DangerRule
-export interface TaskPolicyRequest {
-    requires: EffectClass[];                          // 必需, 派生时 fail-fast
-    wants?: Partial<Record<EffectClass, EffectRule>>; // 非必需, 参与 meet
+- `fs.roots[].access` 只有 `read` / `write`；写与删除必须落在 `write` 根内。
+- 所有根路径与目标路径统一 realpath，防符号链接逃逸（macOS `/var` → `/private/var` 已覆盖）。
+- `deny` 永远优先，配置只能加严，不能出现“允许覆盖禁用”。
+- `default` 三选一：`judge`（默认）/ `ask` / `allow`。系统不存在“档位模式”。
+- `judge.model` 为 `provider/model`；缺省用运行时默认模型。没有可用模型时退化为静态判定器，仍按 `ask` 收敛。
+
+默认配置由 `defaultGuardConfig()` 生成：home 只读 + 工作区可写；禁用 `~/.ssh`、`~/.aws`、`~/.gnupg`、`~/.config/gcloud`、`~/.mazi/secrets.json`、`**/.env`、`/etc/**`、`/System/**`；命令禁用含 `sudo`、`su`、`mkfs*`、`shutdown*`、`reboot*`、`dd of=/dev/*`、`rm -rf /`。
+
+---
+
+## 4. 确定性规则（不耗判定器）
+
+实现：`packages/runtime/src/guard/rules.ts`。
+
+| 场景 | 结论 | 依据 |
+|---|---|---|
+| 路径命中 `fs.deny` | `deny` | `config-deny` |
+| 命令命中 `commands.deny` | `deny` | `config-deny` |
+| 域名命中 `network.deny` | `deny` | `config-deny` |
+| 域名命中 `network.allow` | `allow` | `config-allow` |
+| 读路径在任一 `read` 根内 | `allow` | `config-allow` |
+| 读路径越出所有根 | `ask` | `config-deny`（越界） |
+| 写在 `write` 根内且非能力边界文件 | `allow` | `config-allow` |
+| 写越出 `write` 根 | `deny` | `config-deny` |
+| 删除在 `write` 根内 | `ask`（永不自动放行） | `judge` + 人工 |
+| 普通命令 | `judge` | — |
+| 写能力边界文件（`.husky/**`、`.git/hooks/**`、`.github/workflows/**`、`.gitlab-ci.yml`、`.circleci/**`、`.pre-commit-config.yaml`、`.bashrc`、`.zshrc`、`.bash_profile`、`.profile`、`.envrc`、`authorized_keys`、`.config/systemd/**`、`.gitconfig`、`.npmrc`、`.yarnrc`、`.crontab`、`package.json`） | `judge` | `envelope:*` |
+| 无明确出站目标的只读调用 | `allow` | `config-allow` |
+
+`commands.deny` 支持 glob（`sudo *`）；`fs.deny` 支持 `**` 路径通配。删除即使判定器认为安全也保持 `ask`，因为不可撤回。
+
+---
+
+## 5. 判定器契约
+
+实现：`packages/runtime/src/guard/model-judge.ts`，端口类型在 `packages/core/src/guard/types.ts`。
+
+**输入**（结构化，不放大段原文，降低注入面）：`tool`、`action`、`targetKind`、`target`（绝对路径/主机/命令行）、`preview`（按 `maxPreviewChars` 截断）、`argsDigest`、`workspaceRoot`、`configDigest`、`recentAsks`。
+
+**输出**：
+
+```json
+{ "verdict": "allow|ask|deny", "risk": "low|medium|high", "confidence": 0.0,
+  "reason": "一句话，引用具体事实", "evidence": ["命中的规则/路径/域名"] }
+```
+
+硬约束：
+
+1. `clampJudgeVerdict`：`deny` 保留；`allow` 仅在确定性检查允许时生效，否则降为 `ask`；置信度低于 `minConfidence` → `ask`。
+2. 超时、异常、非法 JSON、字段缺失 → `ask`，再由人工决定；不存在“判定器失败就放行”。
+3. 未装配判定器 → `basis=no-judge`，直接走人工；人工端口也缺失 → `deny`（`fail-closed`）。
+4. 判定器 `reason/evidence` 原样进记录，作为可审计的“依据”。
+5. 会话内重复审批只对**同工具 + 同目标 + 同参数指纹**生效；批准 `ping baidu.com` 不会顺带批准 `ping bilibili.com`。
+
+---
+
+## 6. 决策记录
+
+类型：`packages/core/src/guard/types.ts` 的 `GuardRecord`；写入：`packages/runtime/src/guard/record.ts`。
+
+一条调用产生 `intent` 与 `settled` 两条记录，以同一 `id` 关联：
+
+```ts
+interface GuardRecord {
+  id: string;
+  at: number;
+  stage: 'intent' | 'settled';
+  correlation: { rootGoalId; goalId; taskId; stepId; sessionId? };
+  op: { tool; action; target; targetKind; argsDigest; preview };
+  config: { digest; matched: string[] };
+  judge?: { model; verdict; reason; confidence; risk; latencyMs; cached };
+  human?: { actor: 'human'; decision: 'granted' | 'rejected'; scope?; at };
+  verdict?: 'allow' | 'ask' | 'deny';
+  basis?: ('config-allow' | 'config-deny' | 'config-ask' | 'judge' | 'human' | 'fail-closed' | 'no-judge')[];
+  outcome?: { status: 'ok' | 'failed' | 'rejected' | 'timeout'; durationMs; outputDigest? };
+  detail?: string;
 }
 ```
 
+- 事件类型为 `guard.recorded`，复用 `DefaultEventBus` 的 `seq / prevHash / hash` 链，不新开第二套账本。
+- 只追加；`intent` 与 `settled` 配对可算判定时延与执行漂移。
+- 输出只存指纹（`outputDigest`），不把工具输出复制进审计。
+- 旧事件 `policy.check / policy.denied` 保持可读，不迁移。
+
+**查询接口**：`GET /api/guard/decisions?rootGoalId=&projectId=&conversationId=&verdict=&tool=&keyword=&from=&to=`，返回已配对的 settled 记录（含会话/项目归属）。
+
+**配置接口**：`GET /api/guard/config` 返回 `{file, digest, config}`；`PUT /api/guard/config` 校验后写回并返回新 digest。
+
+**UI**：`PermissionAuditPanel.vue` 展示决策记录（verdict / basis / 工具 / 理由 / 人工决定）；设置页 Auth tab 为 `guard.json` 编辑器。
+
+**决策分析**（基于同一份事件）：
+
+- 自动放行率、人工介入率、人工推翻率；
+- 判定器与人的分歧 top-N（按 tool + reason）；
+- p50/p95 判定时延、低置信比例；
+- 按 `matched` 规则聚合，找出最常触发“拿不准”的边界。
+
 ---
 
-## 5. 策略派生
+## 7. 三条不可配置的硬约束
 
-### 5.1 meet 语义
+1. **失败/超时一律 ask**：判定器、审批、执行任一环节异常都不得自动放行。
+2. **审计只追加 + 哈希链**：`guard.recorded` 只能追加，链校验能力复用事件总线。
+3. **secret 明文不入上下文、不出网**：配置里禁用秘密目录；记录只存指纹与预览，不存秘密值。
 
-| 轴                          | 规则                                               |
-| --------------------------- | -------------------------------------------------- |
-| tier                        | 取严者；恒 gated 类下限钳制在此之后强制            |
-| trigger                     | 取更保守者                                         |
-| paths / hosts / amountLimit | 集合交；amountLimit 取较小者；`undefined` 为顶元 |
-| 未声明类别                  | `forbidden`（closed-world）                      |
+`guard.json` 只能在这三条内加严，不能关闭它们。
 
-### 5.2 派生流程
+---
 
+## 8. 代码落位
+
+| 位置 | 职责 |
+|---|---|
+| `packages/core/src/guard/types.ts` | 契约类型 + `clampJudgeVerdict`，无策略 |
+| `packages/core/src/stable.ts` | `stableStringify`（参数指纹） |
+| `packages/runtime/src/guard/config.ts` | 默认配置、校验、加载、保存、digest |
+| `packages/runtime/src/guard/glob.ts` | 路径/命令/域名通配 |
+| `packages/runtime/src/guard/rules.ts` | 归一化 + 确定性边界 |
+| `packages/runtime/src/guard/judge.ts` | 静态判定器（无模型降级） |
+| `packages/runtime/src/guard/model-judge.ts` | 模型判定器 + schema 校验 + 超时 |
+| `packages/runtime/src/guard/gateway.ts` | 六步执行、审批、fail-closed |
+| `packages/runtime/src/guard/record.ts` | intent/settled 组事件、读取、配对 |
+| `packages/runtime/src/guard/approval-memory.ts` | 会话内完全重复审批记忆 |
+| `apps/api/src/guard/guard.controller.ts` | 决策查询与配置读写 |
+| `apps/webui/src/components/PermissionAuditPanel.vue` | 决策面板 |
+
+`DefaultToolGateway` / `RuntimeToolGateway` 已被 `GuardGateway` 取代；工具供给面仍由工具注册表决定，执行面仍是唯一咽喉。
+
+---
+
+## 9. 删除清单与保留
+
+**已删除**（约 7,300 行 → 约 1,100 行）：
+
+- `packages/core/src/authz/**` 30 文件 4,158 行（v3 TCB + v5 决策链）。
+- core `authz-*.test.ts` 21 文件。
+- runtime `tool-gateway/permission.ts`、`v5-adapter.ts`、`v5-context.ts`、`auth/command-policy.ts`。
+- `PermissionLevel`、`Goal.permissionCeiling`、`ToolConfig.minPermission`、委派 `ceiling` 与 `ceiling-raise` 校验。
+- API `/api/permissions`、`/api/config/goal`、配置概览中的 `permissionCeiling` / `permissions`。
+- 前端 `sessionPermission`、会话权限选择器、实验页“权限档位”变量、契约 `permission` 字段。
+
+**保留**：
+
+- 工具注册表与执行器、审批传输 `tool-gateway/approval.ts`（改为 `GuardApprovalPort`）。
+- 事件总线、`verifyChain`、SQLite 事件链。
+- `apps/api/src/approvals/*`（审批弹窗传输）。
+
+**委派**：子 Goal 复用同一份 guard 配置，不因委派获得更宽边界；`configDigest` 随记录落盘，可回溯生效配置。旧库 `delegation_edges.permission_ceiling` 列在启动时尝试 `DROP COLUMN`，旧 SQLite 不支持时该列不再读写。
+
+---
+
+## 10. 迁移
+
+1. `settings.json` 中旧的 `permissionCeiling` / `permissions` 不再读取；权限统一由 `guard.json` 决定。默认根为 home 只读 + 工作区可写，行为等价于旧的 `workspace-write`。
+2. 历史事件保留；切换点之后的新调用全部写 `guard.recorded`。
+3. 首次启动若无 `guard.json`，按默认配置生成模板；已有文件严格校验，失败则拒绝启动而不是静默放宽。
+4. 前端已删除档位入口；旧客户端请求 `/api/permissions` 会得到 404。
+
+---
+
+## 11. 测试基线
+
+| 范围 | 文件 |
+|---|---|
+| 契约与钳制 | `packages/core/test/guard-types.test.ts` |
+| 配置校验/默认/digest | `packages/runtime/test/guard-config.test.ts` |
+| 确定性规则 | `packages/runtime/test/guard-rules.test.ts`（12） |
+| 静态判定器 | `packages/runtime/test/guard-judge.test.ts`（6） |
+| 网关六步/审批/fail-closed | `packages/runtime/test/guard-gateway.test.ts`（9） |
+| 模型判定器 | `packages/runtime/test/guard-model-judge.test.ts`（5） |
+| API | `apps/api/test/guard.controller.test.ts`（3） |
+
+验收以 `pnpm --filter @mazi/{core,runtime,api,webui} build` 与 `pnpm exec vitest run` 为准；提交前 `biome check`。
+
+---
+
+## 12. 非目标
+
+- 不做沙箱/uid 隔离，沿用现有执行面。
+- 不做学习层（指纹记忆/例行）；会话内完全重复审批 + 判定器缓存已覆盖主要重复场景。
+- 不做多档位、多模式、按工具细分配置。
+- 不保证判定器绝对正确；正确性由“只能收紧 + 拿不准交人 + 全链可审计”兜底。
+
+---
+
+## 附录 A：历史演进（V1–V5）
+
+| 版本 | 时间 | 文档 | 核心主张 | 退场原因 |
+|---|---|---|---|---|
+| V1 | 2026-09-11 | `AHF_CORE_AUTHORIZATION.md` | `EffectClass` / `EffectRule`；根层授予 + 任务层请求；白名单不豁免恒 gated 类 | 规则面过宽，实际调用仍要叠加命令分类与审批，难以解释“为什么放行” |
+| V2 | 2026-09-17 | `AHF_CORE_AUTHORIZATION_V2.md`、`V2_IMPL.md` | 三问公理（可逆/越界/机密）、枢纽公理、上下文世代、守恒律；标注裁决 + 派生 + 账本 + SecretRef | 设计完备但实现面巨大（150KB 设计），维护成本高于收益 |
+| V3 | 2026-09-17/18 | `AHF_CORE_AUTHORIZATION_V3.md`、`V3_IMPL.md` | 收敛为 TCB：三问、derive tier、ledger 污点、secret 断流、八段网关流水线 | 成为实际运行实现，但档位 + tier + 三问 + 命令分类四套并存；改策略跨 5 包 |
+| V4 | 2026-11-24 | `AHF_CORE_AUTHORIZATION_V4.md`（空文件） | 未形成方案 | 未启动即废弃 |
+| V5 | 2026-11-24/25 | `AHF_CORE_AUTHORIZATION_V5.md`、`V5_MIGRATION.md` | 单级别自适应；七行 decide、hazard、指纹记忆、例行、决策记录 | 方向正确，但只完成 core 内核与测试；`v5-adapter` / `v5-context` 无生产引用，等于第二套死代码 |
+| **V6（现行）** | 2026-12-04 | 本文 | 配置底线 + 模型判定器 + 人工 + 哈希链记录；只保留一个模式 | 已实现并替换 V1–V5 |
+
+旧工具网关文档 `AHF_CORE_TOOL-GATEWAY.md` 描述的 11 阶段流水线、权限格与升权协议属于 V3 时代，已随本次收敛退场；当前网关职责见本文 §2、§8。
+
+历史文档原文不删除内容，只从工作区移除；需要追溯时用 git：
+
+```bash
+git log -- docs/core/AHF_CORE_AUTHORIZATION_V3.md
+git show <commit>:docs/core/AHF_CORE_AUTHORIZATION_V3.md
 ```
-derive(parent, request):
-  1. requires 逐项对照父层, forbidden → fail-fast 发起 ContractRevision(不 spawn)
-  2. wants 与父层 meet, 构造性收紧
-  3. 危险组合守卫(§8.4) 全局检查
-  4. 后端能力封顶(§10.2): 不可强制执行的轴封顶 gated
-  5. 恒 gated 钳制(§4.2) 最后强制, 任何 meet 结果无法低于下限
-  → EffectivePolicy { derivedFrom: parentId@version }
-```
 
-**子层变宽的唯一路径是人**（ContractRevision → 根授权 v+1 → 重派生）。
---------------------------------------------------------------------
+## 附录 B：旧概念 → 现行映射
 
-## 6. Capacity 执行管线
-
-```
-模型产出 tool_call(仅 tool + args)
- ① 身份绑定: harness 注入 contractId, 模型无法选择身份
- ② 策略解析: effective 缓存命中(父版本失效)
- ③ 供给检查: 工具注册过? 无注册即 forbidden
- ④ 单调守卫: pre-execute 钩子, deny 后本次调用不可翻回
- ⑤ 档位分派: forbidden → 拒绝 / auto → 值层 / gated → 范围判定
- ⑥ 值层范围: args 投影 path/host/amount ∈ policy?
-     命中 → 预授权静默放行(恒 gated 类除外)
-     未命中 → 升权协议或审批
- ⑦ DangerRule 匹配(§8): 命中即按规则强制 forbidden / 人工确认
- ⑧ 预算扣减
- ⑨ 环境部署执行: Deployer 按 effectClass 配沙盒, handler 无特权
- ⑩ 出口加工 + 记账
-```
-
-**两层检查缺一不可**：派生时算策略层（范围∩范围），⑥⑦ 算值层（本次值是否落域内/命中高危）。
-三态返回：`executed` / `pending(handle)`（入审批队列）/ `rejected(code, hint)`。拒绝必须是结构化可行动的（`FORBIDDEN_BY_POLICY` 附带更窄替代建议、`GATED_REJECTED` 明示勿重试同类），裸 `permission denied` 是 agent 死循环的头号来源。
-------------------------------------------------------------------------------------------------------------------------------
-
-## 7. 升权协议
-
-| 规则          | 内容                                                                                                      |
-| ------------- | --------------------------------------------------------------------------------------------------------- |
-| 统一入口      | 升权是 Capacity 层通用协议，不挂在任何工具 schema 上                                                      |
-| 已生效短路    | 非严格更宽的请求（相等/更窄/不可比较）→ 视为普通调用直行，不报错不入审批                                 |
-| justification | 仅严格更宽时校验非空                                                                                      |
-| 审批语义      | `allowed-once`：批准只适用本次动作，绝不回写 grant                                                      |
-| 重试纪律      | 每次被拒至多一次升权重试；effective 已触顶时提示为「绕开」而非「可升权」                                  |
-| 触发方式      | on-failure（默认，内核 EPERM 翻译为策略性拒绝后自动构造）/ on-request（模型显式）/ predeclare（requires） |
-| 阻塞性        | 交互单契约 → 同步；并发 >1 → 非阻塞队列，push 优先                                                      |
-
----
-
-## 8. 高危操作治理（DangerRule 覆盖层）
-
-**本层与权限档位正交**：无论 grant 如何配置、tier 是什么，高危规则一律生效。它是平台上限的组成部分，不参与 meet——**任何层都不能通过派生放宽高危规则**。
-
-### 8.1 三类高危面
-
-| 高危面     | 载体          | 示例                                                                                                          |
-| ---------- | ------------- | ------------------------------------------------------------------------------------------------------------- |
-| 破坏性命令 | 命令/语句模式 | `rm`（非回收站）、`DROP TABLE`、`TRUNCATE`、`mkfs`、`shred`、`dd of=/dev/*`、`git push --force` |
-| 敏感路径   | 路径 glob     | 秘密文件、用户数据、系统配置                                                                                  |
-| 资金操作   | pay 类 + 金额 | 支付、转账、订阅                                                                                              |
-
-### 8.2 规则结构
-
-```typescript
-export interface DangerRule {
-    id: string;
-    match: {
-        commandPatterns?: RegExp[];    // rm\s+-[rf], DROP\s+(TABLE|DATABASE), ...
-        sqlPredicates?: string[];      // 'delete-without-where', 'drop', 'truncate'
-        pathGlobs?: string[];          // ~/.ssh/**, /etc/**, **/.env
-        effectClasses?: EffectClass[];
-    };
-    outcome: 'forbidden' | 'always-gated';   // always-gated = 白名单不豁免
-    reason: string;                          // 全量入 decisionLog
-}
-```
-
-### 8.3 内置敏感路径注册表
-
-| 类别     | 路径示例                                                                              | 读                                                           | 写                                   |
-| -------- | ------------------------------------------------------------------------------------- | ------------------------------------------------------------ | ------------------------------------ |
-| 秘密     | `~/.ssh/**`、`**/.env`、`**/*.pem`、`**/id_rsa*`、`**/credentials*`、钥匙串 | **恒 gated**（外泄防线：秘密+net.send 是数据外泄管道） | **forbidden**                  |
-| 系统配置 | `/etc/**`、`/usr/**`、`/bin/**`、`/System/**`、注册表                         | gated                                                        | **恒 gated**，关键项 forbidden |
-| 用户数据 | workspace 之外的家目录内容                                                            | 显式授予，默认 forbidden                                     | 默认 forbidden                       |
-
-注册表内置且用户可追加；**即使 paths 白名单显式包含敏感路径，DangerRule 依然覆盖**——白名单不豁免原则的路径应用。
-
-### 8.4 命令级谓词与组合守卫
-
-- 命令谓词在值层对 bash/SQL 调用内容匹配：`rm` → `delete` 语义（恒 gated）；`DROP/TRUNCATE` → `db.schema`（恒 gated）；`DELETE FROM` 无 WHERE → 保守 gated（SQL 解析可判则静态判，不可判保守处理）。
-- 危险组合守卫在**派生时**对 effective 全局运行：| 组合                                                | 风险       | 处置                                     |
-  | --------------------------------------------------- | ---------- | ---------------------------------------- |
-  | `fs.read.host` ≥gated + `net.send: auto`       | 外泄管道   | `net.send` → gated                    |
-  | `fs.read.workspace` ≥gated + `net.fetch: auto` | 注入入口   | `net.fetch` → gated，内容标 untrusted |
-  | `net.fetch: auto` + `fs.exec: auto`             | 下载即执行 | `fs.exec` → gated                     |
-
-### 8.5 匹配位置与审计
-
-- 派生时：守卫与封顶收敛，运行时无策略级惊喜。
-- 调用时：DangerRule 值层匹配在范围检查之后、执行之前（管线 ⑦）。
-- 命中即记 `danger-match` 事件（一等风险事件），含规则 id、匹配内容摘要、处置结果。
-
----
-
-## 9. 网络与资金
-
-### 9.1 网络
-
-- **egress proxy 是唯一出口**：工具进程网络命名空间无直连能力；域名校验发生在**连接时**（解析→pin IP→建连→二次解析不一致即拒），防 DNS rebinding。
-- `net.fetch` 返回内容统一打 **untrusted 标记**：作为数据进入上下文，不作为指令。本系统不治理注入的内容层防御，只把注入成功的爆炸半径压到最小。
-
-### 9.2 资金（pay 类专项规则）
-
-| 规则                                                                              | 内容                                                                                   |
-| --------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
-| 恒 gated                                                                          | 任何层级不可设 auto，白名单不豁免                                                      |
-| 金额预授权                                                                        | `amountLimit` 是 pay 唯一允许的预授权形态：单笔 ≤ 限额时可静默放行 + 日志；超限必问 |
-| 审批回显                                                                          | 审批请求必须携带交易摘要（收款方、金额、用途），人确认的是具体交易而非类别             |
-| 重复防护                                                                          | 同一收款方短窗口内重复扣款 → 强制再次确认（防重放与误重复）                           |
-| 订阅类                                                                            | 自动续费/订阅开通默认 forbidden，需根契约显式条款级授权                                |
-| `net.send` 治理通信外泄；`pay` 治理资金流出——两者是不同的效果面，分别建模。 |                                                                                        |
-
----
-
-## 10. 沙盒强制与环境绑定
-
-### 10.1 后端选型（fail-closed）
-
-| 平台                                                                                                   | 后端链                                 |
-| ------------------------------------------------------------------------------------------------------ | -------------------------------------- |
-| Linux                                                                                                  | bwrap → Landlock + seccomp 原生启动器 |
-| macOS                                                                                                  | Seatbelt                               |
-| Windows                                                                                                | 受限写 token（能力受限，见 10.2）      |
-| 请求受限模式但无可用后端 →`SANDBOX_UNAVAILABLE`，拒绝在无沙盒下运行。审批服务缺位同样 fail-closed。 |                                        |
-
-### 10.2 能力矩阵封顶
-
-后端无法强制执行的轴（如 Windows 的读/网络），对应 effectClass 的 tier 被**封顶在 gated**——无法内核兜底的效果永不无人值守，跨平台语义由 spec + 能力矩阵共同保证。
-
-### 10.3 环境绑定三规则
-
-1. **handler 无特权**：执行环境（沙盒 root、网络命名空间）由 Deployer 按 effectClass 统一配置，handler 内部永不做权限判断。
-2. **代码执行同轨**：`run_code`/解释器类工具的载荷执行环境必须套用与工具调用相同的内核 profile——`run_code` 内的 `import('fs')` 落在与外部调用相同的权限格与 DangerRule 约束内。
-3. **外部进程显式标注**：无法 confine 的进程（MCP server）注册为 `external.<name>`，恒 gated，每次调用记 `full-trust-invocation` 风险事件。
-
----
-
-## 11. 中止权与审计
-
-**Kill switch 在权限格之外**：独立控制通道（进程信号 + 沙盒销毁两级），不经 policy 管线，任何 policy 不可阻挡——权限格回答「模型能做什么」，kill switch 回答「人还能不能叫停」，后者是前者存在的前提。
-
-**decisionLog 事件**：`clamp` / `guard-downgrade` / `derive-reject` / `grant-revision` / `escalation-*` / `danger-match` / `full-trust-invocation` / `sandbox-unavailable`。
-
-**归因完备**：`契约 spec(v) + derivedFrom + decisionLog` 三联可回答「这个效果是在哪一层的哪次决定下被放行的」。**模型可见 = 已记录**：策略快照从 session log 派生注入上下文，变更才注入以保持 KV 前缀稳定。
-
-## 12. 不变量
-
-| #             | 不变量                                                                 | 执行点                         |
-| ------------- | ---------------------------------------------------------------------- | ------------------------------ |
-| V1            | 授权只在根层                                                           | `fullAccessGrant()` 根层断言 |
-| V2            | 任务层无授予字段                                                       | GrantStore schema 校验         |
-| V3            | effective 是计算值                                                     | 缓存随父版本失效               |
-| V4            | 派生单调收紧                                                           | meet + 单测基线                |
-| V5            | closed-world                                                           | 供给检查                       |
-| V6            | 唯一咽喉 + 环境按 effectClass 绑定                                     | Capacity 管道 + Deployer       |
-| V7            | 守卫派生时全局执行                                                     | applyGuards                    |
-| V8            | delete/db.schema/pay/publish/external 恒 gated，白名单不豁免           | 钳制 + 硬编码                  |
-| V9            | kill switch 在格之外                                                   | 独立通道                       |
-| V10           | 每次放行可归因                                                         | 三联回放                       |
-| V11           | 调用身份由 harness 注入                                                | 管线 ①                        |
-| V12           | 非严格更宽的升权请求 = 普通调用直行                                    | 偏序短路                       |
-| V13           | fail-closed                                                            | 沙盒/审批/代理缺件即拒         |
-| V14           | 一次调用内 deny 单调不可翻                                             | pre-execute 钩子               |
-| V15           | 不可强制执行的效果永不 auto                                            | 能力矩阵封顶                   |
-| **V16** | **DangerRule 不参与 meet，任何层不可放宽；full-access 亦不豁免** | **值层覆盖层**           |
-| **V17** | **秘密路径读恒 gated；秘密路径写 forbidden**                     | **敏感注册表**           |
-| **V18** | **pay 审批必带交易摘要，限额是唯一预授权形态**                   | **审批 seam**            |
-
----
-
-## 13. 示例走查
-
-| 场景                             | 链路                                                                 | 结果                                                     |
-| -------------------------------- | -------------------------------------------------------------------- | -------------------------------------------------------- |
-| `npm install`                  | 根层`net.fetch: gated {hosts:[npmjs.org]}` → 值层命中白名单       | 静默放行，无人                                           |
-| `rm -rf src/`                  | `fs.exec: auto`（假设）→ DangerRule 命中 `rm` → delete 语义    | **恒 gated**：入审批，「删除已入队待批，我先继续」 |
-| `DROP TABLE users`             | `db.write: auto`（假设）→ SQL 谓词命中 `drop` → db.schema 语义 | **恒 gated**，白名单不豁免                         |
-| 写`~/.ssh/config`              | paths 落在敏感注册表 → 写 forbidden                                 | **拒绝**，可行动提示绕开                           |
-| 读`.env` + 外发                | 读命中秘密注册表 → 恒 gated；组合守卫`net.send` 已 gated          | 双重防线，均需人工                                       |
-| 支付 ¥50                        | 根层`pay: gated {amountLimit: ¥100}` → 单笔 ≤ 限额              | 静默放行 + danger-match 日志                             |
-| 支付 ¥5000                      | 超 amountLimit                                                       | 审批必带交易摘要回显                                     |
-| `run_code` 内 `import('fs')` | worker thread 套同款 Landlock profile                                | 与外部调用同权限格、同 DangerRule                        |
-| 模型携带同档升权字段             | V12 偏序短路                                                         | 按普通调用直行，无死循环                                 |
-
----
-
-## 14. 实现计划
-
-| 阶段 | 内容                                                                                                                                              |
-| ---- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
-| P0   | EffectClass 注册表、类型与 schema 校验、`derive()` + meet + V12 偏序单测全矩阵、GrantStore                                                      |
-| P1   | Capacity 管道（身份/供给/分派/值层/记账）、统一升权协议、Approval Seam（allowed-once、fail-closed、阻塞性自适应）、结构化 RejectCode + EPERM 翻译 |
-| P2   | DangerRule 引擎（命令谓词、敏感路径注册表、V16–V18）、恒 gated 钳制、组合守卫                                                                    |
-| P3   | 沙盒后端链 + 能力矩阵封顶、Deployer 环境绑定、egress proxy（连接时校验 + IP pinning + untrusted 管线）、kill switch                               |
-| P4   | ContractRevision 工作流、decisionLog 三联回放视图、PRESETS + 授权包（带过期）、模板库（shadow→trusted→auto）                                    |
-
----
-
-## 附录：设计来源
-
-| 来源             | 吸收                                                                                      | 修正其缺陷                                                                       |
-| ---------------- | ----------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
-| Codex            | 内核强制哲学（P6）、on-failure 触发（P8）、云端形态、PR 审批面                            | MCP 信任缺口 → external.* 显式标注                                              |
-| deepseek-harness | 管道 + 单调守卫（V14）、fail-closed（V13）、审批独立 seam、可见即记录（P9）、后端选型链   | 升权死循环 → V12；网络词汇缺失 → net 一等公民；run_code 旁路 → 环境绑定三规则 |
-| 本设计           | 契约树派生、三档+预授权、requires fail-fast、恒 gated 纪律、DangerRule 覆盖层（V16–V18） | —                                                                               |
-
----
-
-**总结**：一条链（grant→derive→enforce），一个原子（EffectClass×Tier），三扇门（范围预授权、人工审批、格外中止），一层不可谈判的覆盖（DangerRule——破坏性命令、敏感路径、资金操作在任何配置下都过人或被拒）。人的注意力只花在事前边界、事中例外、事后翻案三处；中间的一切在机器闭环完成，且每个已发生的效果可归因到一次显式决定。
+| 旧概念 | 现行落点 |
+|---|---|
+| `PermissionLevel`（text/read-only/workspace-write/draft/approved/autonomous） | 删除；差异用 `fs.roots` 的 read/write 组合表达 |
+| 派生 tier（auto/gated/forbidden） | 删除；确定性规则直接给 allow/deny/ask/judge |
+| 三问 hazard（可逆/越界/机密） | 收敛进配置边界 + 判定器提示词 + 三条硬约束 |
+| 命令分类 JSON 规则 | `guard.json` 的 `commands.deny` + 判定器 |
+| 白名单/黑名单 | `fs.allow` 由 roots 表达；`fs.deny` / `network.deny` 保留 |
+| 审批 grant / scope 扩大 | 只剩 `once` / `session`；不可撤回操作仅 `once` |
+| `policy.check / policy.denied` | `guard.recorded`（intent/settled） |
+| v5 `DecisionRecord` | 合并为 `GuardRecord`，直接进事件链 |
+| 委派 ceiling 继承 | 删除；子 Goal 复用同一份 guard 配置，不扩大边界 |

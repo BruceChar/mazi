@@ -95,7 +95,6 @@ interface AgentRole {
   tools?: readonly string[];
   systemPrompt?: string;       // 缺省引用 prompts.<promptId>
   promptId?: AgentPromptId;    // 新增：绑定系统提示配置
-  defaultCeiling?: PermissionLevel;
   memoryPolicy?: 'inherit' | 'isolated';
   enabled?: boolean;           // 新增，缺省 true
   builtin?: boolean;           // 新增，内置角色不可删除只能停用
@@ -139,7 +138,7 @@ interface AgentRole {
 
 * 输入框内 `@编码 Agent` 或 `/agent coding`：仅对**本条消息**覆盖，发送后 chip 回到会话级设置，并在消息气泡上标注「本条由 X 处理」。
 
-* 权限收窄：候选角色 `defaultCeiling` 高于会话权限时置灰并提示「该 Agent 需要 workspace-write 权限」；工具取交集，不足时提示缺失项。
+* 权限边界：角色不携带权限档位；子 Goal 继承父级 guard `fs.roots`，越界操作走 guard 审批。工具取交集，不足时提示缺失项。
 
 * 没有可用角色时显示「自动」+ 一行引导「在设置 → Agent 中创建角色」。
 
@@ -232,7 +231,7 @@ inline 覆盖 > config[key] > system 默认[key] > 未命中（沿用主执行�
 
 * 设置页：角色编辑面板新增「技能」多选（数据来自 `GET /api/capabilities`，只读取已发现技能，不改变挂载状态）；角色卡展示「技能 N」，空选即「跟随全局挂载」。
 
-边界：技能是提示与流程资产，不授予新工具；角色的 `defaultCeiling` 仍是唯一权限收窄点。
+边界：技能是提示与流程资产，不授予新工具；角色的 `tools` 白名单是能力收窄点，权限边界由 guard 统一决定。
 
 ### 3.8 Prompt 目录与引用（Agent 的提示来源统一）
 
@@ -359,7 +358,7 @@ resolvePromptRef(ref, prompts) => { text, source: 'inline'|'config'|'system', ke
 
 
 
-* 提示引用**不携带能力**：工具、技能、权限仍由角色的 `tools / skillIds / defaultCeiling` 决定。
+* 提示引用**不携带能力**：工具、技能仍由角色的 `tools / skillIds` 决定，权限边界由 guard 配置决定。
 
 * 引用存在性在保存时校验（未知 key → 400），避免运行期静默回落；删除被引用条目 → 409。
 
@@ -398,8 +397,7 @@ interface AgentSpec {
     modelId?: string;
     tools?: readonly string[];
     skillIds?: readonly string[];
-    defaultCeiling?: PermissionLevel;
-    memoryPolicy: 'inherit' | 'isolated';
+      memoryPolicy: 'inherit' | 'isolated';
     // internal=仅内联调用；delegatable=可委派；both=两种用法共用一份定义
     visibility: 'internal' | 'delegatable' | 'both';
     builtin: boolean;
@@ -542,4 +540,4 @@ root Goal（主执行面，base prompt + session context）
 
 * 旧数据兼容：`AgentRole` 新增字段全部可选；缺 `description` 的内置角色补默认文案。
 
-* 权限边界不变：角色只可收窄，不可放大 `permissionCeiling`。
+* 权限边界不变：角色定义不携带权限档位；子 Goal 继承父级 guard roots，只能收窄不能扩。
