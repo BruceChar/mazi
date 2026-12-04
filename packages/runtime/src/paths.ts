@@ -31,6 +31,8 @@ export const HOME_AUTH_DIR = 'config/auth';
 /** 问题标签分类法注册表（config/question-taxonomy.json；缺省用内置默认）。 */
 export const HOME_QUESTION_TAXONOMY_FILE = 'config/question-taxonomy.json';
 export const AUTH_COMMAND_POLICY_FILE = 'commands.json';
+/** 单模式权限层配置文件名。 */
+export const GUARD_CONFIG_FILE = 'guard.json';
 /** 用户级技能目录（skills 资产，不进代码仓库）。 */
 export const HOME_SKILLS_DIR = 'skills';
 /** 技能挂载状态文件（用户级开关）。 */
@@ -65,6 +67,8 @@ export interface MaziPaths {
     authConfigDir: string;
     /** 命令分类规则文件（默认 commands.json）。 */
     authCommandPolicyFile: string;
+    /** 单模式权限层配置（$MAZI_HOME/config/auth/guard.json）。 */
+    guardConfigFile: string;
     /** 用户级技能目录（$MAZI_HOME/skills）。 */
     skillsDir: string;
     /** 技能挂载状态文件（$MAZI_HOME/skills.json）。 */
@@ -103,6 +107,7 @@ export function maziPaths(home = maziHome()): MaziPaths {
         questionTaxonomyFile: join(home, HOME_QUESTION_TAXONOMY_FILE),
         authConfigDir,
         authCommandPolicyFile: join(authConfigDir, AUTH_COMMAND_POLICY_FILE),
+        guardConfigFile: join(authConfigDir, GUARD_CONFIG_FILE),
         skillsDir: join(home, HOME_SKILLS_DIR),
         skillStateFile: join(home, HOME_SKILLS_STATE_FILE),
         skillCandidatesDir: join(home, 'skill-candidates'),

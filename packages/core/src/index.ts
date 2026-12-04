@@ -8,6 +8,8 @@
 
 export * as authz from './authz/index.js';
 export type * from './authz/permissions.js';
+export * as guard from './guard/index.js';
+export * from './stable.js';
 export * from './capabilities.js';
 export * from './experiment.js';
 export * from './features.js';

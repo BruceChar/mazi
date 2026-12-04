@@ -88,6 +88,11 @@ export type CoreEventType =
     | 'tool.blocked'
     | 'policy.check'
     | 'policy.denied'
+    /**
+     * 单模式权限层的决策记录（intent / settled 各一条）。
+     * payload 为 `guard.GuardRecord`，依据与结果同链可审计。
+     */
+    | 'guard.recorded'
     | 'approval.requested'
     | 'approval.granted'
     | 'approval.cancelled'
